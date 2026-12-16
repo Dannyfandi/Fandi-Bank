@@ -55,6 +55,7 @@ export default async function StarWarsGamePage() {
         </header>
 
         <StarWarsArena
+          lang={lang}
           initialCoins={profile?.fandi_coins || 0}
           initialVersion={profile?.coin_sync_version || 0}
           initialUnlocked={unlockedChars}
