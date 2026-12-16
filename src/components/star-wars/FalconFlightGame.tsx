@@ -146,7 +146,7 @@ export function FalconFlightGame({
     if (!ctx) return
 
     let prevTime = performance.now()
-    let startTime = performance.now()
+    const startTime = performance.now()
 
     const render = (time: number) => {
       const delta = Math.min((time - prevTime) / 1000, 0.1)

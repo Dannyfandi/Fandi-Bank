@@ -26,11 +26,21 @@ export function AnimatedNumber({
   useEffect(() => {
     const startValue = prevValueRef.current
     const targetValue = value
-    const startTime = performance.now()
+    if (startValue === targetValue) return
 
-    if (startValue === targetValue) {
-      setDisplayValue(targetValue)
-      return
+    const startTime = performance.now()
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (prefersReduced) {
+      animFrameRef.current = requestAnimationFrame(() => {
+        setDisplayValue(targetValue)
+        prevValueRef.current = targetValue
+      })
+      return () => {
+        if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current)
+      }
     }
 
     const updateValue = (currentTime: number) => {
@@ -42,6 +52,7 @@ export function AnimatedNumber({
       const current = Math.round(startValue + (targetValue - startValue) * ease)
 
       setDisplayValue(current)
+      prevValueRef.current = current
 
       if (progress < 1) {
         animFrameRef.current = requestAnimationFrame(updateValue)

@@ -26,12 +26,13 @@ import { FalconFlightGame } from './FalconFlightGame'
 import { HolocronMemoryGame } from './HolocronMemoryGame'
 import { CantinaQuickDrawGame } from './CantinaQuickDrawGame'
 import {
-  syncFandiCoins,
-  addFandiCoins,
+  awardGameCoins,
   spendFandiCoins,
   updateStarWarsProgress,
   updateTheme,
   claimThemeRefund,
+  unlockStarWarsAdmin,
+  resetStarWarsProgress,
 } from '@/app/dashboard/actions'
 
 export interface StarWarsCharacter {
@@ -157,18 +158,19 @@ export function StarWarsArena({
   const [fastPaySuccess, setFastPaySuccess] = useState(false)
   const [selectedCharacter, setSelectedCharacter] = useState<StarWarsCharacter | null>(null)
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({})
+  const [rateLimited, setRateLimited] = useState(false)
 
   const unlockedCount = characters.filter((c) => c.unlocked).length
   const allUnlocked = unlockedCount === 6
 
-  // Coin Handler with Persistent Server Sync
+  // Coin Handler with Server-Enforced 50 Coins/Min Sliding Window
   const handleAddCoins = async (amount: number) => {
-    setCoins((prev) => prev + amount)
     try {
-      const res = await addFandiCoins(amount)
+      const res = await awardGameCoins(amount, `sw_${activeGame}`)
       if (res.ok) {
         setCoins(res.coins)
         setCoinVersion(res.version)
+        setRateLimited(res.remainingInWindow <= 0)
       }
     } catch {
       // offline fallback
@@ -213,13 +215,14 @@ export function StarWarsArena({
     const updated = characters.map((c) => ({ ...c, unlocked: true }))
     setCharacters(updated)
     starWarsAudio.playLightsaberIgnite()
-    await updateTheme('star_wars')
+    await unlockStarWarsAdmin()
   }
 
-  const handleResetCharacters = () => {
+  const handleResetCharacters = async () => {
     if (!isAdmin) return
     setCharacters(INITIAL_CHARACTERS)
     setSelectedCharacter(null)
+    await resetStarWarsProgress()
   }
 
   const handleCharacterClick = (c: StarWarsCharacter) => {
@@ -280,9 +283,14 @@ export function StarWarsArena({
               <p className="text-[10px] uppercase tracking-widest font-black text-cyan-400">
                 Tus Fandi Coins
               </p>
-              <p className="text-2xl sm:text-3xl font-black text-cyan-200">
+              <p className="text-2xl sm:text-3xl font-black text-cyan-200 tabular-nums">
                 <AnimatedNumber value={coins} formatAsCurrency={false} />
               </p>
+              {rateLimited && (
+                <p className="text-[10px] font-bold text-amber-300 mt-0.5">
+                  Límite 50 coins/min alcanzado
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -494,7 +502,7 @@ export function StarWarsArena({
 
                 {selectedCharacter.unlocked && (
                   <p className="text-[11px] italic text-zinc-400 mt-1">
-                    "{selectedCharacter.quote}"
+                    &ldquo;{selectedCharacter.quote}&rdquo;
                   </p>
                 )}
               </div>
@@ -541,7 +549,7 @@ export function StarWarsArena({
         {/* Yoda Wisdom Message */}
         {selectedCharacter?.id === 'yoda' && selectedCharacter.unlocked && (
           <div className="p-4 rounded-2xl bg-cyan-950/40 border border-cyan-500/40 text-center animate-spring-scale">
-            <p className="text-xs text-cyan-300 font-serif italic">"{yodaWisdom}"</p>
+            <p className="text-xs text-cyan-300 font-serif italic">&ldquo;{yodaWisdom}&rdquo;</p>
           </div>
         )}
 

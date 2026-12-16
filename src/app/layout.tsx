@@ -1,156 +1,166 @@
-import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
-import { createClient } from '@/utils/supabase/server'
+import type { Metadata, Viewport } from 'next'
+import {
+  Bricolage_Grotesque,
+  Schibsted_Grotesk,
+  JetBrains_Mono,
+  Fredoka,
+  Bungee,
+  Orbitron,
+  Chakra_Petch,
+} from 'next/font/google'
+import './globals.css'
+import { getCurrentProfile, getLocale, resolveTheme } from '@/lib/auth-server'
+import { OfflineBanner } from '@/components/ui/OfflineBanner'
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
+const bricolage = Bricolage_Grotesque({
+  subsets: ['latin'],
+  weight: ['500', '600', '700', '800'],
+  variable: '--font-display-base',
+  display: 'swap',
+})
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const schibsted = Schibsted_Grotesk({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-sans-base',
+  display: 'swap',
+})
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-mono-base',
+  display: 'swap',
+})
+
+const fredoka = Fredoka({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sf-display',
+  display: 'swap',
+  preload: false,
+})
+
+const bungee = Bungee({
+  subsets: ['latin'],
+  weight: ['400'],
+  variable: '--font-sf-stamp',
+  display: 'swap',
+  preload: false,
+})
+
+const orbitron = Orbitron({
+  subsets: ['latin'],
+  weight: ['600', '700', '800', '900'],
+  variable: '--font-sw-display',
+  display: 'swap',
+  preload: false,
+})
+
+const chakraPetch = Chakra_Petch({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sw-ui',
+  display: 'swap',
+  preload: false,
+})
 
 export const metadata: Metadata = {
-  title: "Fandi Bank",
-  description: "Your personal banking companion",
+  title: 'Fandi Bank',
+  description: 'El banco de los que no tienen banco... ni plata.',
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
-    title: "Fandi Bank",
+    statusBarStyle: 'black-translucent',
+    title: 'Fandi Bank',
   },
-};
+}
 
 export const viewport: Viewport = {
-  width: "device-width",
+  width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
-  viewportFit: "cover",
-  themeColor: "#060a14",
-};
+  viewportFit: 'cover',
+  themeColor: '#0B0911',
+}
 
 export default async function RootLayout({
   children,
 }: Readonly<{
-  children: React.ReactNode;
+  children: React.ReactNode
 }>) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  let theme = 'normal'
-  
-  if (user) {
-    const { data: profile } = await supabase.from('profiles').select('active_theme').eq('id', user.id).single()
-    if (profile?.active_theme) {
-      theme = profile.active_theme
-    }
-  }
+  const [profile, locale] = await Promise.all([getCurrentProfile(), getLocale()])
+  const theme = resolveTheme(profile?.active_theme)
 
-  const isSmiling = theme === 'smiling_friends'
-  const isStarWars = theme === 'star_wars'
+  const fontVars = [
+    bricolage.variable,
+    schibsted.variable,
+    jetbrainsMono.variable,
+    fredoka.variable,
+    bungee.variable,
+    orbitron.variable,
+    chakraPetch.variable,
+  ].join(' ')
 
   return (
     <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      lang={locale}
+      data-theme={theme}
+      className={`${fontVars} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body
-        className={`min-h-full flex flex-col bg-black text-zinc-50 relative overflow-x-hidden ${
-          isStarWars
-            ? 'selection:bg-cyan-500/30 star-wars-theme bg-[#05070E]'
-            : isSmiling
-            ? 'selection:bg-[#eab308]/30 smiling-theme'
-            : 'selection:bg-purple-500/30'
-        }`}
-        suppressHydrationWarning
-      >
-        {/* Abstract / Animated Background Layer */}
-        <div className="fixed inset-0 z-[-1] overflow-hidden pointer-events-none bg-black">
-          {isStarWars ? (
+      <body className="min-h-full flex flex-col bg-[var(--bg-canvas)] text-[var(--fg-primary)] relative overflow-x-hidden" suppressHydrationWarning>
+        {/* Lightweight, GPU-safe theme backdrop (zero animated heavy blur blobs) */}
+        <div className="fixed inset-0 z-[-1] pointer-events-none overflow-hidden bg-[var(--bg-canvas)]" aria-hidden="true">
+          {theme === 'star_wars' && (
             <>
-              {/* Star Wars Dramatic Death Star Cinematic Background */}
               <img
                 src="/sw_bg.jpg"
                 alt=""
-                className="absolute inset-0 w-full h-full object-cover object-center opacity-65 scale-100 filter brightness-90 contrast-110"
+                className="absolute inset-0 w-full h-full object-cover object-center opacity-35"
               />
-              <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/30 to-black/80" />
               <div
-                className="absolute inset-0 opacity-40 mix-blend-screen pointer-events-none"
+                className="absolute inset-0"
                 style={{
-                  backgroundImage:
-                    'radial-gradient(1.5px 1.5px at 25px 35px, #ffffff, rgba(0,0,0,0)), radial-gradient(2px 2px at 120px 180px, #00E5FF, rgba(0,0,0,0)), radial-gradient(1.5px 1.5px at 280px 310px, #FF1E56, rgba(0,0,0,0))',
-                  backgroundSize: '400px 400px',
+                  background:
+                    'linear-gradient(180deg, rgba(5,8,17,0.72) 0%, rgba(5,8,17,0.58) 45%, rgba(5,8,17,0.92) 100%)',
                 }}
               />
-              <div className="absolute -top-[15%] -left-[10%] w-[60vw] h-[60vh] rounded-full bg-cyan-500/15 mix-blend-screen filter blur-[100px] opacity-60 animate-glass-1" />
-              <div className="absolute top-[30%] -right-[15%] w-[50vw] h-[70vh] rounded-full bg-red-600/15 mix-blend-screen filter blur-[120px] opacity-50 animate-glass-2" />
             </>
-          ) : isSmiling ? (
+          )}
+
+          {theme === 'smiling_friends' && (
             <>
-              {/* Background artwork — visible but softened */}
               <img
                 src="/sf_bg.jpg"
                 alt=""
-                className="absolute inset-0 w-full h-full object-cover blur-[12px] opacity-50 scale-105"
+                className="absolute inset-0 w-full h-full object-cover object-center opacity-22"
               />
-              <div className="absolute inset-0 bg-black/30" />
-              {/* Warm animated blobs on top */}
-              <div className="absolute -top-[20%] -left-[10%] w-[70vw] h-[70vh] rounded-full bg-yellow-500/15 mix-blend-screen filter blur-[120px] opacity-70 animate-glass-1" />
-              <div className="absolute top-[20%] -right-[20%] w-[60vw] h-[80vh] rounded-full bg-orange-500/10 mix-blend-screen filter blur-[140px] opacity-60 animate-glass-2" />
-              <div className="absolute -bottom-[20%] left-[20%] w-[80vw] h-[60vh] rounded-full bg-amber-600/10 mix-blend-screen filter blur-[130px] opacity-50 animate-glass-3" />
-            </>
-          ) : (
-            <>
-              <div className="absolute -top-[20%] -left-[10%] w-[70vw] h-[70vh] rounded-full bg-purple-600/30 mix-blend-screen filter blur-[120px] opacity-80 animate-glass-1" />
-              <div className="absolute top-[20%] -right-[20%] w-[60vw] h-[80vh] rounded-full bg-fuchsia-600/30 mix-blend-screen filter blur-[140px] opacity-70 animate-glass-2" />
-              <div className="absolute -bottom-[20%] left-[20%] w-[80vw] h-[60vh] rounded-full bg-violet-600/30 mix-blend-screen filter blur-[130px] opacity-60 animate-glass-3" />
-              <div className="absolute top-[50%] left-[40%] w-[40vw] h-[40vh] rounded-full bg-indigo-600/20 mix-blend-screen filter blur-[100px] opacity-50 animate-glass-4" />
-              {/* Frost overlay */}
-              <div className="absolute inset-0 bg-transparent backdrop-blur-[60px]" />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(21,17,8,0.82) 0%, rgba(21,17,8,0.75) 50%, rgba(21,17,8,0.94) 100%)',
+                }}
+              />
             </>
           )}
+
+          {theme === 'normal' && (
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(110% 60% at 50% 0%, rgba(139,92,246,0.12) 0%, rgba(11,9,17,0) 65%)',
+              }}
+            />
+          )}
         </div>
-        
-        <style dangerouslySetInnerHTML={{__html: `
-          @keyframes drift1 {
-            0% { transform: translate(0, 0) scale(1); }
-            25% { transform: translate(15vw, -12vh) scale(1.1); }
-            50% { transform: translate(-6vw, 15vh) scale(0.9); }
-            75% { transform: translate(10vw, -8vh) scale(1.15); }
-            100% { transform: translate(0, 0) scale(1); }
-          }
-          @keyframes drift2 {
-            0% { transform: translate(0, 0) scale(1); }
-            25% { transform: translate(-12vw, 15vh) scale(1.15); }
-            50% { transform: translate(8vw, -10vh) scale(0.85); }
-            75% { transform: translate(-6vw, 10vh) scale(1.1); }
-            100% { transform: translate(0, 0) scale(1); }
-          }
-          @keyframes drift3 {
-            0% { transform: translate(0, 0) scale(1) rotate(0deg); }
-            33% { transform: translate(12vw, 15vh) scale(1.1) rotate(5deg); }
-            66% { transform: translate(-10vw, -8vh) scale(0.9) rotate(-3deg); }
-            100% { transform: translate(0, 0) scale(1) rotate(0deg); }
-          }
-          @keyframes drift4 {
-            0% { transform: translate(0, 0) scale(1); }
-            50% { transform: translate(-15vw, -12vh) scale(1.2); }
-            100% { transform: translate(0, 0) scale(1); }
-          }
-          .animate-glass-1 { animation: drift1 20s infinite ease-in-out; will-change: transform; }
-          .animate-glass-2 { animation: drift2 26s infinite ease-in-out; will-change: transform; }
-          .animate-glass-3 { animation: drift3 30s infinite ease-in-out 3s; will-change: transform; }
-          .animate-glass-4 { animation: drift4 22s infinite ease-in-out 8s; will-change: transform; }
-        `}} />
+
+        <OfflineBanner lang={locale} />
 
         <div className="relative z-0 flex-1 flex flex-col">
           {children}
         </div>
       </body>
     </html>
-  );
+  )
 }

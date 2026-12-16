@@ -1,30 +1,46 @@
 'use client'
 
 import { useState } from 'react'
-import { Sparkles, ArrowRight, Check } from 'lucide-react'
+import { Sparkles, Check, ArrowDownLeft, ArrowUpRight, AlertCircle, Loader2 } from 'lucide-react'
 import { applyBulkDebtsAndPayments } from '@/app/admin/actions'
 import { formatCOP } from '@/utils/currency'
+import type { Locale } from '@/lib/i18n'
 
-type Profile = { id: string, username: string, email: string }
+type ProfileOption = { id: string; username: string | null; email: string | null }
+type ParsedEntry = { type: 'debt' | 'payment'; amount: number; description: string }
 
-export function AdminParser({ users, onClose }: { users: Profile[]; onClose?: () => void }) {
+export function AdminParser({
+  users,
+  onClose,
+  lang = 'es',
+}: {
+  users: ProfileOption[]
+  onClose?: () => void
+  lang?: Locale
+}) {
+  const isEs = lang === 'es'
   const [text, setText] = useState('')
-  const [parsedData, setParsedData] = useState<{name: string, entries: any[]}>({ name: '', entries: [] })
+  const [parsedData, setParsedData] = useState<{ name: string; entries: ParsedEntry[] }>({
+    name: '',
+    entries: [],
+  })
   const [selectedUserId, setSelectedUserId] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [debugMsg, setDebugMsg] = useState('')
+  const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(
+    null
+  )
 
   const handleParse = () => {
-    if (!text) return
-    setDebugMsg('')
-    
+    if (!text.trim()) return
+    setFeedback(null)
+
     let nameStr = ''
     let contentStr = text
 
     if (text.includes(':')) {
       const parts = text.split(':')
       nameStr = parts[0].trim()
-      contentStr = parts.slice(1).join(':').trim() // Join rest in case of multiple colons
+      contentStr = parts.slice(1).join(':').trim()
     }
 
     let normalized = contentStr.trim()
@@ -32,15 +48,14 @@ export function AdminParser({ users, onClose }: { users: Profile[]; onClose?: ()
       normalized = '+ ' + normalized
     }
 
-    // Matches + 200k Item or - 750k, case insensitive for k/K
     const regex = /([+-])\s*(\d+)[kK]\s*([^+\-\n]*)/g
-    const results = []
-    let match
+    const results: ParsedEntry[] = []
+    let match: RegExpExecArray | null
 
     while ((match = regex.exec(normalized)) !== null) {
       const sign = match[1]
       const amountCOP = parseInt(match[2], 10) * 1000
-      let desc = match[3].trim()
+      const desc = match[3].trim()
 
       if (sign === '+') {
         results.push({ type: 'debt', amount: amountCOP, description: desc || 'Varios' })
@@ -50,108 +65,188 @@ export function AdminParser({ users, onClose }: { users: Profile[]; onClose?: ()
     }
 
     if (results.length === 0) {
-      setDebugMsg('Could not find any amounts formatted like "20k" or "- 50k". Check your string format!')
+      setFeedback({
+        kind: 'error',
+        text: isEs
+          ? 'No se encontraron montos con formato "20k" o "- 50k". Revisa la cadena.'
+          : 'Could not find any amounts formatted like "20k" or "- 50k". Check your syntax.',
+      })
       return
     }
 
     setParsedData({ name: nameStr, entries: results })
 
-    // Auto select user if match
     if (nameStr) {
-      const matchedUser = users.find(u => u.username?.toLowerCase() === nameStr.toLowerCase())
+      const matchedUser = users.find(
+        (u) => u.username?.toLowerCase() === nameStr.toLowerCase()
+      )
       if (matchedUser) setSelectedUserId(matchedUser.id)
     }
   }
 
   const handleSubmit = async () => {
-    if (!selectedUserId || parsedData.entries.length === 0) return
+    if (!selectedUserId || parsedData.entries.length === 0 || isSubmitting) return
     setIsSubmitting(true)
-    
-    const formData = new FormData()
-    formData.append('userId', selectedUserId)
-    formData.append('entries', JSON.stringify(parsedData.entries))
-    
-    await applyBulkDebtsAndPayments(formData)
-    
-    setIsSubmitting(false)
-    setParsedData({ name: '', entries: [] })
-    setText('')
-    setDebugMsg('Successfully committed to Database! 🎉')
-    if (onClose) {
-      setTimeout(onClose, 1200)
+    setFeedback(null)
+
+    try {
+      const formData = new FormData()
+      formData.append('userId', selectedUserId)
+      formData.append('entries', JSON.stringify(parsedData.entries))
+      await applyBulkDebtsAndPayments(formData)
+
+      setParsedData({ name: '', entries: [] })
+      setText('')
+      setFeedback({
+        kind: 'success',
+        text: isEs
+          ? 'Movimientos guardados en la base de datos.'
+          : 'Entries committed to the database.',
+      })
+      if (onClose) {
+        setTimeout(onClose, 900)
+      }
+    } catch {
+      setFeedback({
+        kind: 'error',
+        text: isEs ? 'Error al guardar los movimientos.' : 'Failed to commit entries.',
+      })
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
   return (
-    <div className="p-6 border border-purple-500/30 rounded-3xl bg-zinc-900/30 backdrop-blur-[40px] shadow-2xl shadow-purple-900/20 saturate-150/80 shadow-2xl relative overflow-hidden">
-      <div className="absolute top-0 right-0 w-64 h-64 bg-purple-500/10 rounded-full blur-[80px] -mr-32 -mt-32 pointer-events-none" />
-      
-      <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2 mb-4 relative z-10">
-        <Sparkles className="w-5 h-5 text-purple-400" />
-        AI Debt & Payment Parser
-      </h2>
-      <p className="text-sm text-zinc-400 mb-6 relative z-10">
-        Paste your raw notes string (e.g. <code>Ferb: 200k Weed + 12k - 750k</code>). Ensure the numbers have a "k"!
+    <div className="space-y-4">
+      <p className="text-xs text-[var(--fg-secondary)] leading-relaxed">
+        {isEs ? (
+          <>
+            Pega tus notas (ej.{' '}
+            <code className="font-mono text-[var(--accent-bright)] bg-[var(--accent-soft)] px-1.5 py-0.5 rounded">
+              Ferb: 200k Cena + 12k - 750k
+            </code>
+            ). Asegúrate de incluir la &quot;k&quot; en los montos.
+          </>
+        ) : (
+          <>
+            Paste your raw notes (e.g.{' '}
+            <code className="font-mono text-[var(--accent-bright)] bg-[var(--accent-soft)] px-1.5 py-0.5 rounded">
+              Ferb: 200k Dinner + 12k - 750k
+            </code>
+            ). Make sure amounts end with &quot;k&quot;.
+          </>
+        )}
       </p>
 
-      <div className="space-y-4 relative z-10">
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Paste string here..."
-          className="w-full h-32 px-4 py-3 bg-transparent border border-white/10 rounded-xl text-zinc-100 placeholder-neutral-600 focus:outline-none focus:ring-2 focus:ring-purple-500/50 resize-none font-mono text-sm"
-        />
-        
-        <button 
-          onClick={handleParse}
-          className="w-full py-3 bg-neutral-800 hover:bg-neutral-700 text-purple-400 font-bold rounded-xl transition-all"
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={isEs ? 'Pega tus notas aquí...' : 'Paste notes string here...'}
+        rows={4}
+        className="w-full px-3.5 py-3 input-field font-mono text-sm resize-none"
+      />
+
+      <button
+        type="button"
+        onClick={handleParse}
+        className="w-full min-h-11 px-4 btn-secondary text-sm flex items-center justify-center gap-2"
+      >
+        <Sparkles className="w-4 h-4 text-[var(--accent-bright)]" />
+        <span>{isEs ? 'Analizar notas' : 'Parse notes'}</span>
+      </button>
+
+      {feedback && (
+        <div
+          className={`flex items-center gap-2 px-3.5 py-2.5 rounded-[12px] text-xs font-semibold ${
+            feedback.kind === 'success'
+              ? 'bg-[var(--status-success-bg)] text-[var(--status-success)]'
+              : 'bg-[var(--status-danger-bg)] text-[var(--status-danger)]'
+          }`}
         >
-          Parse Magic String
-        </button>
+          {feedback.kind === 'success' ? (
+            <Check className="w-4 h-4 shrink-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 shrink-0" />
+          )}
+          <span>{feedback.text}</span>
+        </div>
+      )}
 
-        {debugMsg && <p className={`text-sm tracking-wide ${debugMsg.includes('Success') ? 'text-purple-400' : 'text-amber-400'}`}>{debugMsg}</p>}
-
-        {parsedData.entries.length > 0 && (
-          <div className="mt-6 space-y-4 p-4 bg-transparent rounded-xl border border-purple-500/20">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-purple-400">
-                {parsedData.name ? `Previewing: ${parsedData.name}` : 'Previewing Elements'}
-              </h3>
-              <select 
-                value={selectedUserId}
-                onChange={(e) => setSelectedUserId(e.target.value)}
-                className="px-3 py-1 bg-zinc-900/30 backdrop-blur-[40px] shadow-2xl shadow-purple-900/20 saturate-150 border border-white/10 rounded-lg text-zinc-100 text-sm focus:outline-none focus:ring-1 focus:ring-purple-500"
-              >
-                <option value="">Map to User...</option>
-                {users.map(u => (
-                  <option key={u.id} value={u.id}>{u.username || u.email}</option>
-                ))}
-              </select>
-            </div>
-
-            <ul className="space-y-2 max-h-48 overflow-y-auto pr-2">
-              {parsedData.entries.map((entry, idx) => (
-                <li key={idx} className="flex justify-between items-center text-sm p-3 rounded-lg bg-zinc-900/30 backdrop-blur-[40px] shadow-2xl shadow-purple-900/20 saturate-150 shadow-sm">
-                  <span className="text-zinc-300 truncate mr-4">
-                    {entry.type === 'payment' ? '💰 Payment' : '💸 ' + entry.description}
-                  </span>
-                  <span className={`font-bold tracking-tight ${entry.type === 'payment' ? 'text-purple-400' : 'text-red-400'}`}>
-                    {entry.type === 'payment' ? '-' : '+'}{formatCOP(entry.amount)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-
-            <button 
-              onClick={handleSubmit}
-              disabled={isSubmitting || !selectedUserId}
-              className="w-full py-4 bg-purple-500 hover:bg-purple-400 text-black font-black tracking-widest uppercase text-sm rounded-xl transition-all active:scale-[0.98] disabled:opacity-50 flex justify-center items-center gap-2"
+      {parsedData.entries.length > 0 && (
+        <div className="space-y-4 pt-3 border-t border-[var(--border-default)]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <h3 className="text-sm font-bold text-[var(--fg-primary)]">
+              {parsedData.name
+                ? `${isEs ? 'Vista previa' : 'Preview'}: ${parsedData.name}`
+                : isEs
+                ? 'Elementos detectados'
+                : 'Parsed entries'}
+            </h3>
+            <select
+              value={selectedUserId}
+              onChange={(e) => setSelectedUserId(e.target.value)}
+              className="px-3 py-2 min-h-10 input-field text-xs sm:text-sm"
             >
-              {isSubmitting ? 'Committing...' : 'Commit to Database'} <Check className="w-4 h-4" />
-            </button>
+              <option value="">{isEs ? 'Asignar usuario...' : 'Map to user...'}</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.username || u.email}
+                </option>
+              ))}
+            </select>
           </div>
-        )}
-      </div>
+
+          <ul className="divide-y divide-[var(--border-default)] surface-card max-h-52 overflow-y-auto custom-scrollbar">
+            {parsedData.entries.map((entry, idx) => (
+              <li
+                key={`${entry.type}-${idx}`}
+                className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm"
+              >
+                <span className="flex items-center gap-2 text-[var(--fg-primary)] truncate">
+                  {entry.type === 'payment' ? (
+                    <ArrowDownLeft className="w-4 h-4 text-[var(--status-success)] shrink-0" />
+                  ) : (
+                    <ArrowUpRight className="w-4 h-4 text-[var(--status-danger)] shrink-0" />
+                  )}
+                  <span className="truncate">{entry.description}</span>
+                </span>
+                <span
+                  className={`font-bold tabular-nums shrink-0 ${
+                    entry.type === 'payment'
+                      ? 'text-[var(--status-success)]'
+                      : 'text-[var(--status-danger)]'
+                  }`}
+                >
+                  {entry.type === 'payment' ? '-' : '+'}
+                  {formatCOP(entry.amount)}
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={isSubmitting || !selectedUserId}
+            className="w-full min-h-12 px-4 btn-primary text-sm flex items-center justify-center gap-2"
+          >
+            {isSubmitting ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Check className="w-4 h-4" />
+            )}
+            <span>
+              {isSubmitting
+                ? isEs
+                  ? 'Guardando...'
+                  : 'Committing...'
+                : isEs
+                ? 'Guardar en base de datos'
+                : 'Commit to database'}
+            </span>
+          </button>
+        </div>
+      )}
     </div>
   )
 }

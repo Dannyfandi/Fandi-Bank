@@ -1,56 +1,56 @@
-import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, Gamepad2, Sparkles } from 'lucide-react'
-import { cookies } from 'next/headers'
+import { ArrowLeft, Smile, Shield } from 'lucide-react'
+import { getAuthUser, getCurrentProfile, getLocale } from '@/lib/auth-server'
 import { SmilingFriendsHub } from '@/components/smiling-friends/SmilingFriendsHub'
 
 export default async function SmilingFriendsPage() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getAuthUser()
+  if (!user) redirect('/auth')
 
-  if (!user) return redirect('/auth')
-
-  const cookieStore = await cookies()
-  const langCookie = cookieStore.get('NEXT_LOCALE')?.value || 'es'
-  const lang = (langCookie === 'en' ? 'en' : 'es') as 'en' | 'es'
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role, username, sf_progress, active_theme, fandi_coins, coin_sync_version')
-    .eq('id', user.id)
-    .single()
+  const [profile, lang] = await Promise.all([getCurrentProfile(), getLocale()])
+  const isEs = lang === 'es'
 
   return (
-    <div className="min-h-screen bg-[#100D04] text-zinc-100 p-4 sm:p-6 md:p-8 font-sans pb-24 relative overflow-hidden">
-      {/* Background artwork softened with glowing blobs */}
-      <img
-        src="/sf_bg.jpg"
-        alt=""
-        className="fixed inset-0 w-full h-full object-cover blur-[14px] opacity-40 scale-105 pointer-events-none"
+    <div className="min-h-screen bg-[#151108] text-[var(--fg-primary)] relative overflow-x-hidden pb-16">
+      {/* Crisp artwork backdrop with dark scrim (zero heavy full-viewport blur filter) */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none bg-cover bg-center opacity-20"
+        style={{ backgroundImage: 'url(/sf_bg.jpg)' }}
       />
-      <div className="fixed inset-0 bg-black/40 pointer-events-none" />
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none bg-gradient-to-b from-[#151108]/85 via-[#151108]/92 to-[#151108]"
+      />
 
-      <div className="max-w-5xl mx-auto space-y-6 relative z-10">
-        {/* Navigation Bar */}
-        <div className="flex items-center justify-between p-3.5 rounded-2xl glass-panel border border-yellow-500/30">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 space-y-6 relative z-10 safe-area-top">
+        <header className="surface-card px-4 py-3 flex items-center justify-between gap-3 border-[#574316]">
           <Link
-            href="/dashboard"
-            className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-yellow-400 hover:text-yellow-300 transition-colors touch-feedback"
+            href="/games"
+            className="min-h-10 px-2.5 -ml-1.5 rounded-[10px] inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#fde047] hover:bg-white/5 transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" /> Volver al Tablero
+            <ArrowLeft className="w-4 h-4" />
+            <span>{isEs ? 'Volver a Juegos' : 'Back to Games'}</span>
           </Link>
 
           <div className="flex items-center gap-2">
-            <span className="text-[10px] uppercase font-black tracking-widest text-yellow-400 bg-yellow-500/20 border border-yellow-500/30 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-              <Gamepad2 className="w-3 h-3" /> Smiling Friends World
+            {profile?.role === 'admin' && (
+              <Link
+                href="/admin/inbox"
+                className="hidden sm:inline-flex min-h-9 px-3 rounded-[10px] bg-white/5 hover:bg-white/10 text-xs font-semibold text-[#efe2ba] items-center gap-1.5 transition-colors"
+              >
+                <Shield className="w-3.5 h-3.5" />
+                <span>Admin</span>
+              </Link>
+            )}
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#facc15]/15 border border-[#facc15]/35 text-xs font-bold text-[#fde047]">
+              <Smile className="w-3.5 h-3.5" />
+              <span>Smiling Friends Labs</span>
             </span>
           </div>
-        </div>
+        </header>
 
-        {/* Master Smiling Friends Hub */}
         <SmilingFriendsHub
           lang={lang}
           initialProgress={profile?.sf_progress}

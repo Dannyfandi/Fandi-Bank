@@ -1,302 +1,525 @@
 'use client'
 
-import { useState } from 'react'
+import { memo, useMemo, useState } from 'react'
+import Link from 'next/link'
 import {
-  Receipt,
-  CreditCard,
-  Wallet,
-  ChevronDown,
   AlertTriangle,
-  Calendar,
-  Copy,
   Check,
+  ChevronDown,
+  Copy,
+  CreditCard,
+  Receipt,
+  Search,
+  Star,
+  Calendar,
+  ArrowUpDown,
+  ArrowRight,
+  Coins,
 } from 'lucide-react'
 import { formatCOP } from '@/utils/currency'
-import { DebtSearch } from '@/components/DebtSearch'
 import { AnimatedNumber } from '@/components/AnimatedNumber'
+import { getDictionary, type Locale } from '@/lib/i18n'
+
+interface DebtRowData {
+  id: string
+  description: string
+  amount: number | string
+  paid_amount: number | string
+  status: string
+  is_loan: boolean
+  created_at: string
+  fully_paid_at?: string | null
+}
+
+interface AllocationRow {
+  id: string
+  debt_id: string
+  allocated_amount: number | string
+  created_at?: string
+  payments?: { created_at?: string } | null
+}
 
 interface DashboardClientProps {
-  profile: any
-  debts: any[]
-  allocations: any[]
+  debts: DebtRowData[]
+  allocations: AllocationRow[]
   totalOwed: number
   credits: number
   score: number
+  coins: number
   isSuspended: boolean
-  lang: 'en' | 'es'
+  pendingEventCount: number
+  lang: Locale
   interestMap: Record<string, number>
 }
 
-const dict = {
-  en: {
-    score: 'Score:',
-    suspendedHeader: 'ACCOUNT SUSPENDED',
-    suspendedBody: 'You have a debt that is over 180 days past due. Your Fandi Bank privileges are suspended.',
-    myDebts: 'My Debts',
-    totalOwed: 'Total Owed Pending',
-    creditBonus: 'Credit Balance',
-    noDebts: 'No debts currently registered!',
-    loanBdg: 'Loan',
-    paymentHistory: 'Payment History',
-    initial: 'Initial Amount',
-    interest: 'Accrued Interest',
-    paid: 'Paid to Date',
-    paidStatus: 'Paid',
-    pendingStatus: 'Pending',
-    quickPay: 'Quick Pay (Copy Nequi)',
-    quickPayDone: 'Nequi key copied!',
-    created: 'Created',
-  },
-  es: {
-    score: 'Puntos:',
-    suspendedHeader: 'CUENTA SUSPENDIDA',
-    suspendedBody: 'Tienes una deuda con más de 180 días de retraso. Tus privilegios en Fandi Bank están suspendidos.',
-    myDebts: 'Mis Deudas',
-    totalOwed: 'Total Pendiente',
-    creditBonus: 'Saldo a Favor',
-    noDebts: '¡No tienes deudas pendientes!',
-    loanBdg: 'Préstamo',
-    paymentHistory: 'Historial de Pagos',
-    initial: 'Monto Inicial',
-    interest: 'Interés Acumulado',
-    paid: 'Total Pagado',
-    paidStatus: 'Pagado',
-    pendingStatus: 'Pendiente',
-    quickPay: 'Pago Rápido (Copiar Nequi)',
-    quickPayDone: '¡Llave Nequi copiada!',
-    created: 'Fecha',
-  },
-}
+const DebtRow = memo(function DebtRow({
+  debt,
+  interest,
+  allocations,
+  t,
+}: {
+  debt: DebtRowData
+  interest: number
+  allocations: AllocationRow[]
+  t: ReturnType<typeof getDictionary>
+}) {
+  const amount = Number(debt.amount)
+  const paid = Number(debt.paid_amount || 0)
+  const remaining = Math.max(0, amount + interest - paid)
+  const isPaid = debt.status === 'paid'
+
+  return (
+    <article className="list-virtualized px-4 py-3.5 space-y-2.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="font-bold text-sm text-[var(--fg-primary)] truncate">
+              {debt.description}
+            </h3>
+            {debt.is_loan && (
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning)]">
+                {t.dashboard.loanBadge}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-[var(--fg-muted)] mt-0.5 tabular-nums">
+            {new Date(debt.created_at).toLocaleDateString()}
+          </p>
+        </div>
+
+        <div className="text-right shrink-0">
+          <p
+            className={`font-display font-bold text-sm tabular-nums ${
+              isPaid ? 'text-[var(--status-success)]' : 'text-[var(--fg-primary)]'
+            }`}
+          >
+            {isPaid ? formatCOP(amount + interest) : formatCOP(remaining)}
+          </p>
+          <span
+            className={`inline-block text-[11px] font-semibold mt-0.5 ${
+              isPaid ? 'text-[var(--status-success)]' : 'text-[var(--status-warning)]'
+            }`}
+          >
+            {isPaid ? t.common.paid : t.common.pending}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums text-[var(--fg-muted)]">
+        <span>
+          {t.dashboard.initialAmount}:{' '}
+          <strong className="text-[var(--fg-primary)] font-semibold">{formatCOP(amount)}</strong>
+        </span>
+        {interest > 0 && (
+          <span>
+            {t.dashboard.accruedInterest}:{' '}
+            <strong className="text-[var(--status-warning)] font-semibold">
+              +{formatCOP(interest)}
+            </strong>
+          </span>
+        )}
+        {paid > 0 && (
+          <span>
+            {t.dashboard.paidAmount}:{' '}
+            <strong className="text-[var(--status-success)] font-semibold">
+              {formatCOP(paid)}
+            </strong>
+          </span>
+        )}
+      </div>
+
+      {allocations.length > 0 && (
+        <details className="group/alloc pt-1">
+          <summary className="cursor-pointer list-none inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-bright)] select-none">
+            <span>
+              {t.dashboard.paymentHistory} ({allocations.length})
+            </span>
+            <ChevronDown className="w-3.5 h-3.5 transition-transform group-open/alloc:rotate-180" />
+          </summary>
+          <div className="mt-2 pl-3 border-l border-[var(--border-strong)] space-y-1.5">
+            {allocations.map((alloc) => (
+              <div
+                key={alloc.id}
+                className="flex items-center justify-between text-xs tabular-nums"
+              >
+                <span className="text-[var(--fg-muted)]">
+                  {new Date(
+                    alloc.payments?.created_at || alloc.created_at || debt.created_at
+                  ).toLocaleDateString()}
+                </span>
+                <span className="font-bold text-[var(--status-success)]">
+                  +{formatCOP(alloc.allocated_amount)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+    </article>
+  )
+})
 
 export function DashboardClient({
   debts,
   allocations,
   totalOwed,
   credits,
+  score,
+  coins,
   isSuspended,
+  pendingEventCount,
   lang,
   interestMap,
 }: DashboardClientProps) {
-  const t = dict[lang] || dict.es
-  const [filteredDebts, setFilteredDebts] = useState(debts)
+  const t = getDictionary(lang)
+  const [debtsOpen, setDebtsOpen] = useState(false)
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'paid'>('all')
+  const [query, setQuery] = useState('')
+  const [sortBy, setSortBy] = useState<'date' | 'amount' | 'alpha'>('date')
+  const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc')
   const [copied, setCopied] = useState(false)
-  const llavez = 'dannyfandi.3@gmail.com'
 
-  const handleCopy = async () => {
+  const nequiKey = 'dannyfandi.3@gmail.com'
+
+  const allocationsByDebt = useMemo(() => {
+    const map = new Map<string, AllocationRow[]>()
+    for (const a of allocations) {
+      const list = map.get(a.debt_id)
+      if (list) list.push(a)
+      else map.set(a.debt_id, [a])
+    }
+    return map
+  }, [allocations])
+
+  const filteredDebts = useMemo(() => {
+    const lower = query.trim().toLowerCase()
+    const base = debts.filter((d) => {
+      if (statusFilter === 'pending' && d.status !== 'pending') return false
+      if (statusFilter === 'paid' && d.status !== 'paid') return false
+      if (!lower) return true
+      return (
+        d.description?.toLowerCase().includes(lower) ||
+        new Date(d.created_at).toLocaleDateString().includes(lower)
+      )
+    })
+
+    return [...base].sort((a, b) => {
+      let cmp = 0
+      if (sortBy === 'date') {
+        cmp = new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      } else if (sortBy === 'amount') {
+        cmp = Number(a.amount) - Number(b.amount)
+      } else {
+        cmp = (a.description || '').localeCompare(b.description || '')
+      }
+      return sortDir === 'asc' ? cmp : -cmp
+    })
+  }, [debts, statusFilter, query, sortBy, sortDir])
+
+  const pendingCount = useMemo(
+    () => debts.filter((d) => d.status === 'pending').length,
+    [debts]
+  )
+
+  const handleCopyNequi = async () => {
     try {
-      await navigator.clipboard.writeText(llavez)
+      await navigator.clipboard.writeText(nequiKey)
       setCopied(true)
-      setTimeout(() => setCopied(false), 3000)
-    } catch (err) {
-      console.error('Failed to copy:', err)
+      setTimeout(() => setCopied(false), 2600)
+    } catch {
+      // Clipboard fallback ignored cleanly
     }
   }
 
+  const toggleSort = (field: 'date' | 'amount' | 'alpha') => {
+    if (sortBy === field) {
+      setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
+    } else {
+      setSortBy(field)
+      setSortDir('desc')
+    }
+  }
+
+  // Normalized score bar percentage (clamped 0-100 across -10 to +1000 range)
+  const scoreProgress = Math.max(4, Math.min(100, Math.round(((score + 20) / 520) * 100)))
+
   return (
     <div className="space-y-6">
-      {/* Account Suspended Alert */}
+      {/* Suspended Warning */}
       {isSuspended && (
-        <div className="bg-red-950/80 border-2 border-red-500 rounded-3xl p-5 sm:p-6 flex items-start gap-3.5 shadow-2xl shadow-red-500/20 animate-pulse">
-          <AlertTriangle className="w-7 h-7 text-red-400 shrink-0 mt-0.5" />
-          <div>
-            <h2 className="text-lg sm:text-xl font-black text-red-400 tracking-tight">
-              {t.suspendedHeader}
+        <div
+          role="alert"
+          className="p-4 rounded-[14px] bg-[var(--status-danger-bg)] border border-[var(--status-danger)] flex items-start gap-3"
+        >
+          <AlertTriangle className="w-5 h-5 text-[var(--status-danger)] shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <h2 className="font-display font-bold text-sm text-[var(--status-danger)]">
+              {t.dashboard.suspendedTitle}
             </h2>
-            <p className="text-red-200/90 mt-1 font-medium text-sm leading-relaxed">
-              {t.suspendedBody}
+            <p className="text-xs text-[var(--fg-primary)] leading-relaxed">
+              {t.dashboard.suspendedBody}
             </p>
           </div>
         </div>
       )}
 
-      {/* Hero Card: Total Owed with Animated Number */}
-      <div className="p-6 sm:p-8 rounded-[28px] sm:rounded-[36px] glass-panel-heavy relative overflow-hidden shadow-2xl animate-spring-fade-in border border-white/15">
-        {/* Glow & Watermark */}
-        <div className="absolute -top-10 -right-10 w-48 h-48 bg-purple-500/20 rounded-full blur-[60px] pointer-events-none" />
-        <div className="absolute top-4 right-4 sm:top-6 sm:right-6 opacity-10 pointer-events-none">
-          <Wallet className="w-24 h-24 sm:w-32 sm:h-32 text-white" />
-        </div>
-
-        <div className="relative z-10">
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-xs sm:text-sm font-black text-zinc-400 uppercase tracking-widest text-shadow-sm flex items-center gap-2">
-              <Wallet className="w-4 h-4 text-purple-400" /> {t.totalOwed}
-            </span>
+      {/* DIFFERENTIATION ANCHOR: FANDI LEDGER CARD */}
+      <section className="ledger-hero surface-elevated p-5 sm:p-7 space-y-5">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <span className="font-mono text-xs font-medium text-[var(--fg-muted)] tracking-wide">
+            {t.dashboard.accountLabel}
+          </span>
+          <div className="flex items-center gap-2 flex-wrap">
             {credits > 0 && (
-              <span className="inline-flex items-center gap-1.5 bg-purple-500/20 px-3 py-1 rounded-full border border-purple-500/30 text-[11px] font-bold text-purple-300">
-                <CreditCard className="w-3.5 h-3.5" /> {t.creditBonus}: {formatCOP(credits)}
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success)] text-xs font-bold tabular-nums">
+                <CreditCard className="w-3.5 h-3.5" />
+                {t.dashboard.creditBalance}: {formatCOP(credits)}
               </span>
             )}
-          </div>
-
-          <div className="mt-1 mb-4">
-            <p
-              className={`text-4xl sm:text-5xl md:text-6xl font-black tracking-tight text-shadow-lg ${
-                totalOwed > 0
-                  ? 'text-rose-300 drop-shadow-[0_0_25px_rgba(244,63,94,0.7)]'
-                  : 'text-emerald-300 drop-shadow-[0_0_25px_rgba(52,211,153,0.7)]'
-              }`}
+            <Link
+              href="/shop"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent-bright)] text-xs font-bold tabular-nums hover:bg-[var(--accent-soft-hover)] transition-colors"
             >
-              <AnimatedNumber value={totalOwed} formatAsCurrency={true} duration={900} />
-            </p>
+              <Coins className="w-3.5 h-3.5" />
+              {coins.toLocaleString('es-CO')}
+            </Link>
+          </div>
+        </div>
+
+        {/* Balance Headline */}
+        <div className="space-y-1">
+          <h1 className="text-sm font-semibold text-[var(--fg-secondary)]">
+            {totalOwed > 0 ? t.dashboard.totalOwed : t.dashboard.allClear}
+          </h1>
+          <p
+            className={`font-display text-4xl sm:text-5xl font-extrabold tracking-tight tabular-nums leading-none ${
+              totalOwed > 0
+                ? 'text-[var(--fg-primary)] drop-shadow-[0_4px_20px_color-mix(in_srgb,var(--accent-bright)_52%,transparent)]'
+                : 'text-[var(--status-success)] drop-shadow-[0_4px_18px_color-mix(in_srgb,var(--status-success)_35%,transparent)]'
+            }`}
+          >
+            <AnimatedNumber value={totalOwed} formatAsCurrency={true} duration={650} />
+          </p>
+        </div>
+
+        <div className="theme-divider" />
+
+        {/* Score Health + Primary Quick Pay Action */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex-1 max-w-xs space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-[var(--fg-secondary)] flex items-center gap-1.5">
+                <Star className="w-3.5 h-3.5 text-[var(--accent-bright)]" />
+                {t.dashboard.fandiScore}
+              </span>
+              <span
+                className={`font-bold tabular-nums sf-badge-motion ${
+                  score >= 0 ? 'text-[var(--fg-primary)]' : 'text-[var(--status-danger)]'
+                }`}
+              >
+                {score} {t.common.points}
+              </span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-[var(--bg-input)] overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{
+                  width: `${scoreProgress}%`,
+                  backgroundColor: score >= 0 ? 'var(--accent)' : 'var(--status-danger)',
+                }}
+              />
+            </div>
           </div>
 
-          {/* Quick Pay Action Button */}
           {totalOwed > 0 && (
-            <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <div className="flex flex-col items-stretch sm:items-end gap-1">
               <button
-                onClick={handleCopy}
-                className="py-3 px-6 bg-gradient-to-r from-purple-500 to-fuchsia-500 hover:from-purple-400 hover:to-fuchsia-400 text-black font-black tracking-wide rounded-2xl flex items-center justify-center gap-2.5 shadow-lg shadow-purple-500/30 text-sm touch-feedback"
+                type="button"
+                onClick={handleCopyNequi}
+                className="min-h-12 px-5 btn-primary text-sm inline-flex items-center justify-center gap-2 sf-interactive"
               >
                 {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                {copied ? t.quickPayDone : t.quickPay}
+                <span>{copied ? t.dashboard.quickPayCopied : t.dashboard.quickPay}</span>
               </button>
               {copied && (
-                <span className="text-purple-300 text-xs font-semibold px-2 animate-in fade-in">
-                  {llavez}
+                <span className="font-mono text-[11px] text-[var(--fg-muted)] text-center sm:text-right">
+                  {nequiKey}
                 </span>
               )}
             </div>
           )}
         </div>
-      </div>
+      </section>
 
-      {/* Debts Collapsible Accordion (Closed by default on load) */}
-      <details className="group/debts glass-panel rounded-[28px] p-5 sm:p-6 shadow-xl border border-white/10">
-        <summary className="cursor-pointer list-none flex items-center justify-between gap-3 select-none">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400">
+      {/* Pending Events Contextual Strip (Only when user has pending invites) */}
+      {pendingEventCount > 0 && (
+        <Link
+          href="/events"
+          className="surface-card px-4 py-3.5 flex items-center justify-between gap-3 hover:border-[var(--border-accent)] transition-colors"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-[10px] bg-[var(--accent-soft)] text-[var(--accent-bright)] flex items-center justify-center shrink-0">
+              <Calendar className="w-4 h-4" />
+            </div>
+            <p className="text-sm font-semibold text-[var(--fg-primary)] truncate">
+              <span className="font-bold text-[var(--accent-bright)] tabular-nums">
+                {pendingEventCount}
+              </span>{' '}
+              {t.dashboard.pendingInvitesAlert}
+            </p>
+          </div>
+          <span className="text-xs font-bold text-[var(--accent-bright)] inline-flex items-center gap-1 shrink-0">
+            {t.dashboard.goToEvents}
+            <ArrowRight className="w-3.5 h-3.5" />
+          </span>
+        </Link>
+      )}
+
+      {/* MY DEBTS ACCORDION (Closed by default on initial load as requested) */}
+      <section className="surface-card overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setDebtsOpen((o) => !o)}
+          aria-expanded={debtsOpen}
+          className="w-full px-5 py-4 flex items-center justify-between gap-3 hover:bg-[var(--bg-elevated)] transition-colors text-left cursor-pointer"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-[10px] bg-[var(--accent-soft)] text-[var(--accent-bright)] flex items-center justify-center shrink-0">
               <Receipt className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-lg sm:text-xl font-black text-zinc-100 text-shadow-sm flex items-center gap-2">
-                {t.myDebts}
-                <span className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-zinc-300 font-bold">
-                  {filteredDebts.length}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="font-display font-bold text-base text-[var(--fg-primary)]">
+                  {t.dashboard.myDebts}
+                </h2>
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[var(--bg-subtle)] text-[var(--fg-secondary)] tabular-nums">
+                  {debts.length}
                 </span>
-              </h2>
+                {pendingCount > 0 && (
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning)] tabular-nums">
+                    {pendingCount} {t.dashboard.filterPending.toLowerCase()}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-[var(--fg-muted)] truncate mt-0.5">
+                {t.dashboard.debtsSubtitle}
+              </p>
             </div>
           </div>
-          <ChevronDown className="w-5 h-5 text-zinc-400 group-open/debts:rotate-180 transition-transform duration-300" />
-        </summary>
+          <ChevronDown
+            className={`w-5 h-5 text-[var(--fg-muted)] shrink-0 transition-transform duration-200 ${
+              debtsOpen ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
 
-        {/* Search */}
-        <div className="mt-5 mb-4">
-          <DebtSearch debts={debts} onFilter={setFilteredDebts} lang={lang} />
-        </div>
+        {debtsOpen && (
+          <div className="border-t border-[var(--border-default)]">
+            {/* Filter & Search Toolbar */}
+            <div className="p-4 bg-[var(--bg-input)]/50 border-b border-[var(--border-default)] space-y-3">
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-[var(--fg-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={t.dashboard.searchPlaceholder}
+                    className="input-field pl-10 pr-3.5 py-2.5 text-sm"
+                  />
+                </div>
 
-        {/* List of debts with staggered animation */}
-        <div className="space-y-3 pt-1">
-          {filteredDebts.length === 0 ? (
-            <div className="p-8 border border-white/5 rounded-2xl text-center text-zinc-400 bg-black/20 text-sm">
-              {t.noDebts}
-            </div>
-          ) : (
-            filteredDebts.map((debt, index) => {
-              const amount = Number(debt.amount)
-              const interest = interestMap[debt.id] || 0
-              const paid = Number(debt.paid_amount || 0)
-              const debtAllocs = allocations?.filter((a) => a.debt_id === debt.id) || []
-              const createdDate = new Date(debt.created_at).toLocaleDateString()
-
-              return (
                 <div
-                  key={debt.id}
-                  style={{ animationDelay: `${Math.min(index * 60, 400)}ms` }}
-                  className="p-4 sm:p-5 rounded-2xl bg-black/40 border border-white/10 hover:border-purple-500/30 transition-all shadow-md group animate-spring-fade-in"
+                  role="group"
+                  aria-label="Filter debts"
+                  className="inline-flex p-0.5 rounded-[10px] bg-[var(--bg-input)] border border-[var(--border-default)] self-start"
                 >
-                  <div className="flex justify-between items-start gap-2 mb-1.5">
-                    <div className="flex items-center gap-2 flex-wrap min-w-0">
-                      <h3 className="font-bold text-zinc-100 text-sm sm:text-base truncate">
-                        {debt.description}
-                      </h3>
-                      {debt.is_loan && (
-                        <span className="px-2 py-0.5 bg-amber-500/15 text-amber-400 border border-amber-500/30 rounded-lg text-[10px] uppercase tracking-widest font-black shrink-0">
-                          {t.loanBdg}
-                        </span>
-                      )}
-                    </div>
-                    <span
-                      className={`px-2.5 py-0.5 text-[10px] uppercase tracking-widest font-black rounded-full border shrink-0 ${
-                        debt.status === 'paid'
-                          ? 'bg-purple-500/15 text-purple-300 border-purple-500/30'
-                          : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                  {(['all', 'pending', 'paid'] as const).map((status) => {
+                    const active = statusFilter === status
+                    const label =
+                      status === 'all'
+                        ? t.dashboard.filterAll
+                        : status === 'pending'
+                        ? t.dashboard.filterPending
+                        : t.dashboard.filterPaid
+                    return (
+                      <button
+                        key={status}
+                        type="button"
+                        onClick={() => setStatusFilter(status)}
+                        aria-pressed={active}
+                        className={`px-3 min-h-9 rounded-[8px] text-xs font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[var(--accent)] text-[var(--fg-on-accent)]'
+                            : 'text-[var(--fg-muted)] hover:text-[var(--fg-primary)]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                {(['date', 'amount', 'alpha'] as const).map((field) => {
+                  const active = sortBy === field
+                  const label =
+                    field === 'date'
+                      ? t.dashboard.sortDate
+                      : field === 'amount'
+                      ? t.dashboard.sortAmount
+                      : t.dashboard.sortAlpha
+                  return (
+                    <button
+                      key={field}
+                      type="button"
+                      onClick={() => toggleSort(field)}
+                      className={`inline-flex items-center gap-1 min-h-8 px-2.5 rounded-[8px] text-xs font-semibold border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[var(--accent-soft)] border-[var(--border-accent)] text-[var(--accent-bright)]'
+                          : 'bg-transparent border-[var(--border-default)] text-[var(--fg-muted)] hover:text-[var(--fg-primary)]'
                       }`}
                     >
-                      {debt.status === 'paid' ? t.paidStatus : t.pendingStatus}
-                    </span>
-                  </div>
+                      <span>{label}</span>
+                      {active && <ArrowUpDown className="w-3 h-3" />}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
 
-                  {/* Date */}
-                  <div className="flex items-center gap-1.5 mb-3 text-zinc-400">
-                    <Calendar className="w-3.5 h-3.5 text-zinc-500" />
-                    <span className="text-xs font-medium">
-                      {t.created}: {createdDate}
-                    </span>
-                  </div>
+            {/* Debts List */}
+            {filteredDebts.length === 0 ? (
+              <div className="p-8 text-center text-sm text-[var(--fg-muted)]">
+                {debts.length === 0 ? t.dashboard.noDebts : t.dashboard.noDebtsFiltered}
+              </div>
+            ) : (
+              <div className="divide-y divide-[var(--border-default)]">
+                {filteredDebts.map((debt) => (
+                  <DebtRow
+                    key={debt.id}
+                    debt={debt}
+                    interest={interestMap[debt.id] || 0}
+                    allocations={allocationsByDebt.get(debt.id) || []}
+                    t={t}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
 
-                  {/* Financial Breakdown */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 p-3 bg-black/25 rounded-xl border border-white/5 mb-2">
-                    <div>
-                      <p className="text-[10px] uppercase tracking-widest text-zinc-400 font-bold mb-0.5">
-                        {t.initial}
-                      </p>
-                      <p className="text-zinc-100 font-extrabold text-xs sm:text-sm">
-                        {formatCOP(amount)}
-                      </p>
-                    </div>
-                    {interest > 0 && (
-                      <div>
-                        <p className="text-[10px] uppercase tracking-widest text-amber-400/90 font-bold mb-0.5">
-                          {t.interest}
-                        </p>
-                        <p className="text-amber-300 font-extrabold text-xs sm:text-sm">
-                          +{formatCOP(interest)}
-                        </p>
-                      </div>
-                    )}
-                    <div>
-                      <p className="text-[10px] uppercase tracking-widest text-zinc-400 font-bold mb-0.5">
-                        {t.paid}
-                      </p>
-                      <p className="text-emerald-400 font-extrabold text-xs sm:text-sm">
-                        {formatCOP(paid)}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Payment Allocations Collapsible */}
-                  {debtAllocs.length > 0 && (
-                    <details className="pt-2 border-t border-white/5 group/details text-xs">
-                      <summary className="cursor-pointer text-zinc-400 hover:text-purple-300 font-bold list-none flex items-center justify-center gap-1.5 py-1 uppercase tracking-wider touch-feedback">
-                        <span>{t.paymentHistory}</span>
-                        <ChevronDown className="w-3.5 h-3.5 group-open/details:rotate-180 transition-transform" />
-                      </summary>
-                      <div className="mt-2 space-y-1.5">
-                        {debtAllocs.map((alloc) => (
-                          <div
-                            key={alloc.id}
-                            className="flex justify-between items-center text-zinc-300 bg-black/40 p-2 rounded-lg text-xs"
-                          >
-                            <span>
-                              {new Date(
-                                alloc.payments?.created_at || alloc.created_at
-                              ).toLocaleDateString()}
-                            </span>
-                            <span className="font-bold text-emerald-400">
-                              +{formatCOP(alloc.allocated_amount)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </details>
-                  )}
-                </div>
-              )
-            })
-          )}
-        </div>
-      </details>
+      {/* Subtle Brand Footer */}
+      <footer className="pt-4 pb-2 text-center space-y-2">
+        <p className="text-xs text-[var(--fg-muted)] max-w-xl mx-auto leading-relaxed">
+          {t.common.termsBody}
+        </p>
+        <p className="font-mono text-[11px] text-[var(--fg-muted)] opacity-75">
+          © 2026 {t.common.appName} · &ldquo;{t.common.tagline}&rdquo;
+        </p>
+      </footer>
     </div>
   )
 }

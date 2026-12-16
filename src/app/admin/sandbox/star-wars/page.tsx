@@ -1,62 +1,53 @@
-import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, Shield, Sparkles } from 'lucide-react'
+import { ArrowLeft, Shield } from 'lucide-react'
+import { getAuthUser, getCurrentProfile, getLocale } from '@/lib/auth-server'
 import { StarWarsArena } from '@/components/star-wars/StarWarsArena'
 
 export default async function StarWarsSandboxPage() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getAuthUser()
+  if (!user) redirect('/auth')
 
-  if (!user) return redirect('/auth')
+  const [profile, lang] = await Promise.all([getCurrentProfile(), getLocale()])
+  if (!profile || profile.role !== 'admin') redirect('/dashboard')
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role, username, fandi_coins, coin_sync_version, sf_progress')
-    .eq('id', user.id)
-    .single()
-
-  // Strict Deployment Rule: ONLY accessible to Admins in sandbox
-  if (profile?.role !== 'admin') {
-    return redirect('/dashboard')
-  }
+  const isEs = lang === 'es'
+  const unlockedChars = Array.isArray(profile.sf_progress?.sw_unlocked_characters)
+    ? profile.sf_progress.sw_unlocked_characters
+    : []
 
   return (
-    <div className="min-h-screen bg-[#05070E] text-zinc-100 p-4 sm:p-6 md:p-8 font-sans pb-24 relative overflow-hidden">
-      {/* Background Starfield and Galactic Aura */}
+    <div className="min-h-screen bg-[#050811] text-[var(--fg-primary)] relative overflow-x-hidden pb-16">
       <div
-        className="fixed inset-0 pointer-events-none opacity-40"
-        style={{
-          backgroundImage:
-            'radial-gradient(1px 1px at 20px 30px, #ffffff, rgba(0,0,0,0)), radial-gradient(1.5px 1.5px at 100px 150px, #00E5FF, rgba(0,0,0,0)), radial-gradient(1px 1px at 250px 280px, #ffffff, rgba(0,0,0,0)), radial-gradient(2px 2px at 400px 320px, #FFB800, rgba(0,0,0,0))',
-          backgroundSize: '550px 550px',
-        }}
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none bg-cover bg-center opacity-25"
+        style={{ backgroundImage: 'url(/sw_bg.jpg)' }}
+      />
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none bg-gradient-to-b from-[#050811]/82 via-[#050811]/90 to-[#050811]"
       />
 
-      <div className="max-w-5xl mx-auto space-y-6 relative z-10">
-        {/* Navigation Bar */}
-        <div className="flex items-center justify-between p-3.5 rounded-2xl glass-panel border border-cyan-500/30">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 space-y-6 relative z-10 safe-area-top">
+        <header className="surface-card px-4 py-3 flex items-center justify-between gap-3 border-[#1c3a5e]">
           <Link
-            href="/admin"
-            className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-cyan-300 hover:text-cyan-200 transition-colors touch-feedback"
+            href="/admin/inbox"
+            className="min-h-10 px-2.5 -ml-1.5 rounded-[10px] inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#67e8f9] hover:bg-white/5 transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" /> Volver al Panel Admin
+            <ArrowLeft className="w-4 h-4" />
+            <span>{isEs ? 'Volver a Bandeja Admin' : 'Back to Admin Inbox'}</span>
           </Link>
 
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] uppercase font-black tracking-widest text-emerald-400 bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-              <Shield className="w-3 h-3" /> Admin Sandbox
-            </span>
-          </div>
-        </div>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#34d399]/15 border border-[#34d399]/35 text-xs font-bold text-[#34d399]">
+            <Shield className="w-3.5 h-3.5" />
+            <span>Admin Sandbox</span>
+          </span>
+        </header>
 
-        {/* Master Star Wars Arena Component */}
         <StarWarsArena
-          initialCoins={profile?.fandi_coins || 0}
-          initialVersion={profile?.coin_sync_version || 0}
-          initialUnlocked={profile?.sf_progress?.sw_unlocked_characters || []}
+          initialCoins={profile.fandi_coins || 0}
+          initialVersion={profile.coin_sync_version || 0}
+          initialUnlocked={unlockedChars}
           isAdmin={true}
         />
       </div>

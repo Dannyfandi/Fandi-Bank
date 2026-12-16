@@ -98,7 +98,11 @@ export async function applyBulkDebtsAndPayments(formData: FormData) {
               allocated_amount: newlyAllocated
            })
 
-           const updatePayload: any = {
+           const updatePayload: {
+              paid_amount: number
+              status: string
+              fully_paid_at?: string
+           } = {
               paid_amount: dbPaid + newlyAllocated,
               status: newStatus
            }
@@ -117,6 +121,7 @@ export async function applyBulkDebtsAndPayments(formData: FormData) {
 
   await supabase.from('profiles').update({ credit_balance: currentCredit }).eq('id', userId)
   revalidatePath('/admin')
+  revalidatePath('/admin/ledger')
   revalidatePath('/dashboard')
 }
 
@@ -174,6 +179,7 @@ export async function deleteDebt(formData: FormData) {
   await supabase.from('debts').delete().eq('id', debtId)
   
   revalidatePath('/admin')
+  revalidatePath('/admin/ledger')
   revalidatePath('/dashboard')
 }
 
@@ -182,6 +188,7 @@ export async function markDebtPaid(formData: FormData) {
   const debtId = formData.get('debtId') as string
   await supabase.from('debts').update({ status: 'paid', fully_paid_at: new Date().toISOString() }).eq('id', debtId)
   revalidatePath('/admin')
+  revalidatePath('/admin/ledger')
   revalidatePath('/dashboard')
 }
 
@@ -192,6 +199,7 @@ export async function updateTicketRequestStatus(formData: FormData) {
 
   await supabase.from('ticket_requests').update({ status }).eq('id', reqId)
   revalidatePath('/admin')
+  revalidatePath('/dashboard')
 }
 
 export async function updateLoanStatus(formData: FormData) {
@@ -214,6 +222,7 @@ export async function updateLoanStatus(formData: FormData) {
   
   await supabase.from('loan_requests').update({ status }).eq('id', loanId)
   revalidatePath('/admin')
+  revalidatePath('/admin/ledger')
   revalidatePath('/dashboard')
 }
 
@@ -224,6 +233,7 @@ export async function updateVisitStatus(formData: FormData) {
 
   await supabase.from('visit_requests').update({ status }).eq('id', visitId)
   revalidatePath('/admin')
+  revalidatePath('/events')
   revalidatePath('/dashboard')
 }
 
@@ -278,6 +288,7 @@ export async function reversePayment(formData: FormData) {
   await supabase.from('payments').delete().eq('id', paymentId)
 
   revalidatePath('/admin')
+  revalidatePath('/admin/ledger')
   revalidatePath('/dashboard')
 }
 
@@ -287,7 +298,20 @@ export async function createEvent(formData: FormData) {
   const dateStr = formData.get('date') as string
   const timeStr = formData.get('time') as string
   const location = formData.get('location') as string || 'Mojo Dojo Casa House'
-  const userIds = JSON.parse(formData.get('userIds') as string || '[]')
+
+  const rawUserIds = formData.getAll('userIds')
+  let userIds: string[] = []
+  if (rawUserIds.length === 1 && typeof rawUserIds[0] === 'string' && rawUserIds[0].trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(rawUserIds[0])
+      if (Array.isArray(parsed)) userIds = parsed.filter(Boolean)
+    } catch {
+      userIds = []
+    }
+  } else {
+    userIds = rawUserIds.map(String).filter((v) => v && v !== '[]')
+  }
+
   const posterFile = formData.get('posterFile') as File | null
 
   // Ensure parsing uses Bogota, Colombia time (-05:00) so it saves the correct hour
@@ -338,6 +362,8 @@ export async function createEvent(formData: FormData) {
   }
 
   revalidatePath('/admin')
+  revalidatePath('/admin/events')
+  revalidatePath('/events')
   revalidatePath('/dashboard')
 }
 
@@ -347,6 +373,8 @@ export async function deleteEvent(formData: FormData) {
   await supabase.from('events').delete().eq('id', eventId)
   // visit_requests handles cascading deletes based on schema V9 ON DELETE CASCADE
   revalidatePath('/admin')
+  revalidatePath('/admin/events')
+  revalidatePath('/events')
   revalidatePath('/dashboard')
 }
 
@@ -381,7 +409,12 @@ export async function updateEvent(formData: FormData) {
     }
   }
 
-  const updatePayload: any = { title, event_date: eventDate, location }
+  const updatePayload: {
+    title: string
+    event_date: string
+    location: string
+    poster_url?: string
+  } = { title, event_date: eventDate, location }
   if (posterUrl) updatePayload.poster_url = posterUrl
 
   await supabase.from('events').update(updatePayload).eq('id', eventId)
@@ -397,7 +430,7 @@ export async function updateEvent(formData: FormData) {
 
   // Sync users
   const { data: existing } = await supabase.from('event_invitations').select('user_id').eq('event_id', eventId)
-  const existingIds = existing?.map((i: any) => i.user_id) || []
+  const existingIds = (existing || []).map((i: { user_id: string }) => i.user_id)
   
   const toDelete = existingIds.filter(id => !userIds.includes(id))
   if (toDelete.length > 0) {
@@ -411,6 +444,8 @@ export async function updateEvent(formData: FormData) {
   }
 
   revalidatePath('/admin')
+  revalidatePath('/admin/events')
+  revalidatePath('/events')
   revalidatePath('/dashboard')
 }
 
@@ -428,6 +463,7 @@ export async function updateManualScore(formData: FormData) {
   await supabase.from('profiles').update({ manual_score_modifier: newModifier }).eq('id', userId)
 
   revalidatePath('/admin')
+  revalidatePath('/admin/ledger')
   revalidatePath('/dashboard')
 }
 
@@ -467,6 +503,7 @@ export async function updatePrizeRequestStatus(formData: FormData) {
     .eq('id', requestId)
 
   revalidatePath('/admin')
+  revalidatePath('/shop')
   revalidatePath('/dashboard')
 }
 

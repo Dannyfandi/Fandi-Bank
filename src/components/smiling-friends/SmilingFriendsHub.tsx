@@ -1,23 +1,22 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, type CSSProperties } from 'react'
 import {
   Sparkles,
   Award,
   Lock,
   Unlock,
   Coins,
-  RotateCcw,
-  Zap,
   CheckCircle,
-  Brain,
-  Timer,
-  Heart,
-  Target,
-  Smile,
 } from 'lucide-react'
 import { AnimatedNumber } from '@/components/AnimatedNumber'
-import { updateSmilingFriendsProgress, syncFandiCoins, addFandiCoins, spendFandiCoins, updateTheme, claimThemeRefund } from '@/app/dashboard/actions'
+import {
+  updateSmilingFriendsProgress,
+  awardGameCoins,
+  spendFandiCoins,
+  updateTheme,
+  claimThemeRefund,
+} from '@/app/dashboard/actions'
 
 const MAINS = [
   {
@@ -76,23 +75,49 @@ const MAINS = [
   },
 ]
 
+type MainCharacter = (typeof MAINS)[number]
+
+interface SfProgressData {
+  unlocked_mains?: string[]
+  randoms_smiled?: number
+  refund_claimed_smiling_friends?: boolean
+  [key: string]: unknown
+}
+
+function createMathQuestion() {
+  const a = Math.floor(Math.random() * 40) + 10
+  const b = Math.floor(Math.random() * 25) + 5
+  const op = Math.random() > 0.5 ? '+' : '-'
+  const correct = op === '+' ? a + b : a - b
+  const f1 = correct + Math.floor(Math.random() * 5) + 1
+  const f2 = Math.max(1, correct - (Math.floor(Math.random() * 4) + 1))
+  const f3 = correct + (Math.random() > 0.5 ? 10 : -10)
+  const options = Array.from(new Set([correct, f1, f2, f3])).sort(() => Math.random() - 0.5)
+  return { a, b, op, options }
+}
+
+function randomQuadIndex() {
+  return Math.floor(Math.random() * 4)
+}
+
 export function SmilingFriendsHub({
-  lang,
+  lang: _lang,
   initialProgress,
   initialCoins = 0,
   initialVersion = 0,
 }: {
   lang: 'en' | 'es'
-  initialProgress?: any
+  initialProgress?: SfProgressData | null
   initialCoins?: number
   initialVersion?: number
 }) {
+  void _lang
   const [coins, setCoins] = useState(initialCoins)
-  const [coinVersion, setCoinVersion] = useState(initialVersion)
+  const [, setCoinVersion] = useState(initialVersion)
   const [unlockedMains, setUnlockedMains] = useState<string[]>(
     initialProgress?.unlocked_mains || []
   )
-  const [selectedCharacter, setSelectedCharacter] = useState<any>(MAINS[0])
+  const [selectedCharacter, setSelectedCharacter] = useState<MainCharacter>(MAINS[0])
   const [activeGame, setActiveGame] = useState<'math' | 'spam' | 'wait' | 'reaction' | 'memory'>('math')
 
   // 1. Math Game State
@@ -133,17 +158,18 @@ export function SmilingFriendsHub({
   const [memoryStage, setMemoryStage] = useState(1)
   const [memoryActive, setMemoryActive] = useState(false)
   const [memoryOver, setMemoryOver] = useState(false)
+  const [rateLimited, setRateLimited] = useState(false)
 
   const unlockedCount = unlockedMains.length
   const allUnlocked = unlockedCount === 6
 
   const handleAddCoins = async (amount: number) => {
-    setCoins((prev) => prev + amount)
     try {
-      const res = await addFandiCoins(amount)
+      const res = await awardGameCoins(amount, `sf_${activeGame}`)
       if (res.ok) {
         setCoins(res.coins)
         setCoinVersion(res.version)
+        setRateLimited(res.remainingInWindow <= 0)
       }
     } catch {
       // fallback
@@ -181,19 +207,11 @@ export function SmilingFriendsHub({
 
   // 1. Math Game Logic
   const generateMathQuestion = () => {
-    const a = Math.floor(Math.random() * 40) + 10
-    const b = Math.floor(Math.random() * 25) + 5
-    const op = Math.random() > 0.5 ? '+' : '-'
-    const correct = op === '+' ? a + b : a - b
-    const f1 = correct + Math.floor(Math.random() * 5) + 1
-    const f2 = Math.max(1, correct - (Math.floor(Math.random() * 4) + 1))
-    const f3 = correct + (Math.random() > 0.5 ? 10 : -10)
-    const options = Array.from(new Set([correct, f1, f2, f3])).sort(() => Math.random() - 0.5)
-
-    setMathA(a)
-    setMathB(b)
-    setMathOp(op)
-    setMathChoices(options)
+    const q = createMathQuestion()
+    setMathA(q.a)
+    setMathB(q.b)
+    setMathOp(q.op)
+    setMathChoices(q.options)
   }
 
   const startMathGame = () => {
@@ -326,20 +344,6 @@ export function SmilingFriendsHub({
   }
 
   // 5. Memory Matrix Logic
-  const startMemoryGame = () => {
-    setMemoryStage(1)
-    setMemoryActive(true)
-    setMemoryOver(false)
-    startMemoryRound([Math.floor(Math.random() * 4)])
-  }
-
-  const startMemoryRound = (seq: number[]) => {
-    setMemorySeq(seq)
-    setMemoryStep(0)
-    setMemoryIsDisplaying(true)
-    playMemorySequence(seq)
-  }
-
   const playMemorySequence = async (seq: number[]) => {
     await new Promise((r) => setTimeout(r, 600))
     for (let i = 0; i < seq.length; i++) {
@@ -349,6 +353,20 @@ export function SmilingFriendsHub({
       await new Promise((r) => setTimeout(r, 180))
     }
     setMemoryIsDisplaying(false)
+  }
+
+  const startMemoryRound = (seq: number[]) => {
+    setMemorySeq(seq)
+    setMemoryStep(0)
+    setMemoryIsDisplaying(true)
+    playMemorySequence(seq)
+  }
+
+  const startMemoryGame = () => {
+    setMemoryStage(1)
+    setMemoryActive(true)
+    setMemoryOver(false)
+    startMemoryRound([randomQuadIndex()])
   }
 
   const handleMemoryTap = (idx: number) => {
@@ -361,7 +379,7 @@ export function SmilingFriendsHub({
       if (nextStep === memorySeq.length) {
         handleAddCoins(5)
         setMemoryStage((s) => s + 1)
-        const nextSeq = [...memorySeq, Math.floor(Math.random() * 4)]
+        const nextSeq = [...memorySeq, randomQuadIndex()]
         setTimeout(() => startMemoryRound(nextSeq), 700)
       } else {
         setMemoryStep(nextStep)
@@ -399,9 +417,14 @@ export function SmilingFriendsHub({
               <p className="text-[10px] uppercase tracking-widest font-black text-yellow-400">
                 Tus Fandi Coins
               </p>
-              <p className="text-2xl sm:text-3xl font-black text-yellow-200">
+              <p className="text-2xl sm:text-3xl font-black text-yellow-200 tabular-nums">
                 <AnimatedNumber value={coins} formatAsCurrency={false} />
               </p>
+              {rateLimited && (
+                <p className="text-[10px] font-bold text-amber-300 mt-0.5">
+                  Límite 50 coins/min alcanzado
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -457,14 +480,21 @@ export function SmilingFriendsHub({
                 }`}
               >
                 <div className="w-full aspect-square rounded-xl overflow-hidden mb-2 bg-black relative flex items-center justify-center border border-white/10">
-                  <img
-                    src={char.url}
-                    alt={char.name}
-                    className={`w-full h-full object-cover transition-all ${
-                      !isUnlocked ? 'grayscale blur-[2px] opacity-50' : ''
-                    }`}
-                  />
-                  <div className="absolute top-1.5 right-1.5 p-1 rounded-full bg-black/60 backdrop-blur-md">
+                  {isUnlocked ? (
+                    <img
+                      src={char.url}
+                      alt={char.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-zinc-950 p-2 text-center">
+                      <Lock className="w-6 h-6 text-zinc-600 mb-1" />
+                      <span className="text-[9px] font-mono text-zinc-500 uppercase">
+                        ???
+                      </span>
+                    </div>
+                  )}
+                  <div className="absolute top-1.5 right-1.5 p-1 rounded-full bg-black/70">
                     {isUnlocked ? (
                       <Unlock className="w-3 h-3 text-yellow-400" />
                     ) : (
@@ -487,31 +517,39 @@ export function SmilingFriendsHub({
         </div>
 
         {/* Selected Character Detail Card */}
-        {selectedCharacter && (
+        {selectedCharacter && (() => {
+          const isSelectedUnlocked = unlockedMains.includes(selectedCharacter.id)
+          return (
           <div className="p-4 sm:p-6 rounded-2xl glass-panel border border-yellow-500/30 bg-black/60 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-spring-scale">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-yellow-400/60 shrink-0 bg-black shadow-lg">
-                <img
-                  src={selectedCharacter.url}
-                  alt={selectedCharacter.name}
-                  className="w-full h-full object-cover"
-                />
+              <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-yellow-400/60 shrink-0 bg-black shadow-lg flex items-center justify-center">
+                {isSelectedUnlocked ? (
+                  <img
+                    src={selectedCharacter.url}
+                    alt={selectedCharacter.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <Lock className="w-7 h-7 text-zinc-600" />
+                )}
               </div>
               <div>
                 <h4 className="font-black text-base text-zinc-100">
-                  {selectedCharacter.name}
+                  {isSelectedUnlocked ? selectedCharacter.name : 'Personaje Secreto (???)'}
                 </h4>
                 <p className="text-xs text-yellow-400 font-bold">
-                  {selectedCharacter.title}
+                  {isSelectedUnlocked ? selectedCharacter.title : `${selectedCharacter.cost} Fandi Coins`}
                 </p>
                 <p className="text-xs italic text-zinc-300 mt-1">
-                  "{selectedCharacter.quote}"
+                  {isSelectedUnlocked
+                    ? `"${selectedCharacter.quote}"`
+                    : 'Desbloquea este personaje para revelar su identidad y foto.'}
                 </p>
               </div>
             </div>
 
             <div className="shrink-0">
-              {!unlockedMains.includes(selectedCharacter.id) ? (
+              {!isSelectedUnlocked ? (
                 <button
                   onClick={() => handleUnlockCharacter(selectedCharacter.id)}
                   disabled={coins < selectedCharacter.cost}
@@ -530,7 +568,8 @@ export function SmilingFriendsHub({
               )}
             </div>
           </div>
-        )}
+          )
+        })()}
       </div>
 
       {/* 3. All 5 Smiling Friends Minigames */}
@@ -872,7 +911,7 @@ export function SmilingFriendsHub({
                           ? 'scale-95 border-white shadow-[0_0_25px_var(--c)] opacity-100'
                           : 'opacity-40 border-white/10'
                       }`}
-                      style={{ backgroundColor: color, '--c': color } as any}
+                      style={{ backgroundColor: color, '--c': color } as CSSProperties & { '--c': string }}
                     />
                   ))}
                 </div>

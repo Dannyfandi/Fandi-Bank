@@ -1,258 +1,394 @@
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Fredoka:wght@500;700;800&family=Bungee&display=swap');
 @import "tailwindcss";
 
-:root {
-  --background: #060a14;
-  --foreground: #f8fafc;
-  --glass-bg: rgba(11, 19, 38, 0.65);
-  --glass-bg-hover: rgba(15, 23, 42, 0.8);
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-border-focus: rgba(192, 193, 255, 0.4);
-  --glass-glow: rgba(192, 193, 255, 0.15);
-  --primary-accent: #c0c1ff;
-  --primary-gradient-from: #8083ff;
-  --primary-gradient-to: #c0c1ff;
-  --accent-secondary: #f472b6;
+/* ============================================================================
+   FANDI BANK v2 — SEMANTIC DESIGN TOKEN SYSTEM (3 COMPLETE WORLDS)
+   Normal: Fintech Editorial Dark (Brand Purple Dominant, Matte & High-Contrast)
+   Smiling Friends: Full Mixed-Media Cartoon Takeover (GPU-Only Stop Motion)
+   Star Wars: Full Tactical Galactic Holo-HUD (Death Star + Lightsaber Accents)
+   ============================================================================ */
+
+:root,
+[data-theme="normal"] {
+  --bg-canvas: #0b0911;
+  --bg-surface: #14111e;
+  --bg-elevated: #1c172a;
+  --bg-subtle: #241e35;
+  --bg-input: #100d18;
+
+  --border-default: #2d2542;
+  --border-strong: #463968;
+  --border-accent: #8b5cf6;
+
+  --fg-primary: #f5f3fa;
+  --fg-secondary: #c9c1da;
+  --fg-muted: #9b91b0;
+  --fg-on-accent: #0b0911;
+
+  --accent: #8b5cf6;
+  --accent-bright: #a78bfa;
+  --accent-soft: rgba(139, 92, 246, 0.14);
+  --accent-soft-hover: rgba(139, 92, 246, 0.22);
+
+  --status-success: #34d399;
+  --status-success-bg: rgba(52, 211, 153, 0.14);
+  --status-warning: #fbbf24;
+  --status-warning-bg: rgba(251, 191, 36, 0.14);
+  --status-danger: #fb7185;
+  --status-danger-bg: rgba(251, 113, 133, 0.14);
+  --status-info: #60a5fa;
+  --status-info-bg: rgba(96, 165, 250, 0.14);
+
+  --font-display: var(--font-display-base), system-ui, sans-serif;
+  --font-ui: var(--font-sans-base), system-ui, sans-serif;
+  --font-mono: var(--font-mono-base), ui-monospace, monospace;
+
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --card-border-width: 1px;
+  --surface-shadow: 0 12px 32px -12px rgba(4, 2, 10, 0.65);
+  --selection-bg: rgba(139, 92, 246, 0.35);
+}
+
+[data-theme="smiling_friends"] {
+  --bg-canvas: #151108;
+  --bg-surface: #211a0c;
+  --bg-elevated: #2c2210;
+  --bg-subtle: #382c15;
+  --bg-input: #191308;
+
+  --border-default: #574316;
+  --border-strong: #eab308;
+  --border-accent: #facc15;
+
+  --fg-primary: #fffbeb;
+  --fg-secondary: #efe2ba;
+  --fg-muted: #c9b680;
+  --fg-on-accent: #151108;
+
+  --accent: #facc15;
+  --accent-bright: #fde047;
+  --accent-soft: rgba(250, 204, 21, 0.16);
+  --accent-soft-hover: rgba(250, 204, 21, 0.26);
+
+  --status-success: #4ade80;
+  --status-success-bg: rgba(74, 222, 128, 0.16);
+  --status-warning: #fb923c;
+  --status-warning-bg: rgba(251, 146, 60, 0.16);
+  --status-danger: #fb7185;
+  --status-danger-bg: rgba(251, 113, 133, 0.16);
+  --status-info: #38bdf8;
+  --status-info-bg: rgba(56, 189, 248, 0.16);
+
+  --font-display: var(--font-sf-display), system-ui, sans-serif;
+  --font-ui: var(--font-sf-display), var(--font-sans-base), system-ui, sans-serif;
+  --font-mono: var(--font-mono-base), ui-monospace, monospace;
+
+  --radius-card: 18px;
+  --radius-control: 14px;
+  --card-border-width: 2px;
+  --surface-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.72);
+  --selection-bg: rgba(250, 204, 21, 0.35);
+}
+
+[data-theme="star_wars"] {
+  --bg-canvas: #050811;
+  --bg-surface: #0b1222;
+  --bg-elevated: #101b33;
+  --bg-subtle: #162442;
+  --bg-input: #080d1a;
+
+  --border-default: #1c3a5e;
+  --border-strong: #22d3ee;
+  --border-accent: #22d3ee;
+
+  --fg-primary: #f0f7ff;
+  --fg-secondary: #bfd7ed;
+  --fg-muted: #88a9c7;
+  --fg-on-accent: #050811;
+
+  --accent: #22d3ee;
+  --accent-bright: #67e8f9;
+  --accent-soft: rgba(34, 211, 238, 0.14);
+  --accent-soft-hover: rgba(34, 211, 238, 0.24);
+
+  --status-success: #34d399;
+  --status-success-bg: rgba(52, 211, 153, 0.15);
+  --status-warning: #fbbf24;
+  --status-warning-bg: rgba(251, 191, 36, 0.15);
+  --status-danger: #fb3767;
+  --status-danger-bg: rgba(251, 55, 103, 0.16);
+  --status-info: #38bdf8;
+  --status-info-bg: rgba(56, 189, 248, 0.15);
+
+  --font-display: var(--font-sw-display), var(--font-sw-ui), system-ui, sans-serif;
+  --font-ui: var(--font-sw-ui), var(--font-sans-base), system-ui, sans-serif;
+  --font-mono: var(--font-mono-base), ui-monospace, monospace;
+
+  --radius-card: 12px;
+  --radius-control: 10px;
+  --card-border-width: 1px;
+  --surface-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.82);
+  --selection-bg: rgba(34, 211, 238, 0.32);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans), Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: var(--font-geist-mono), monospace;
+  --color-background: var(--bg-canvas);
+  --color-foreground: var(--fg-primary);
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #040711;
-    --foreground: #f8fafc;
-  }
-}
+/* ============================================================================
+   BASE & THEMED BROWSER SURFACES
+   ============================================================================ */
 
 html {
   touch-action: manipulation;
   -webkit-text-size-adjust: 100%;
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans);
+  background-color: var(--bg-canvas);
+  color: var(--fg-primary);
+  font-family: var(--font-ui);
+  caret-color: var(--accent-bright);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-  overscroll-behavior-y: none;
+  overscroll-behavior-y: contain;
 }
 
-/* iOS Safe Area padding utilities */
+::selection {
+  background-color: var(--selection-bg);
+  color: var(--fg-primary);
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+button,
+[role="button"],
+a {
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
+/* Safe areas for iOS notch & home indicator */
 .safe-area-top {
-  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-top: max(0.75rem, env(safe-area-inset-top));
 }
+
 .safe-area-bottom {
-  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
-/* Mobile interactive performance */
-button, [role="button"], a {
-  touch-action: manipulation;
-  -webkit-touch-callout: none;
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
 }
 
-.no-select {
-  -webkit-user-select: none;
-  user-select: none;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-/* ============================================================
-   ADVANCED GLASSMORPHISM & DESIGN TOKENS
-   ============================================================ */
+/* ============================================================================
+   CLEAN SURFACE & CONTROL PRIMITIVES (ZERO NESTED GLASS BLOAT)
+   ============================================================================ */
 
-.glass-panel {
-  background: var(--glass-bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--glass-border);
-  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+.surface-card {
+  background-color: var(--bg-surface);
+  border: var(--card-border-width) solid var(--border-default);
+  border-radius: var(--radius-card);
 }
 
-.glass-panel-heavy {
-  background: rgba(8, 14, 28, 0.82);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid var(--glass-border);
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+.surface-elevated {
+  background-color: var(--bg-elevated);
+  border: var(--card-border-width) solid var(--border-default);
+  border-radius: var(--radius-card);
+  box-shadow: var(--surface-shadow);
 }
 
-.glass-input {
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--glass-border);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+.input-field {
+  width: 100%;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  color: var(--fg-primary);
+  transition: border-color 180ms ease-out, background-color 180ms ease-out;
 }
-.glass-input:focus {
-  border-color: var(--glass-border-focus);
-  box-shadow: 0 0 15px var(--glass-glow);
+
+.input-field::placeholder {
+  color: var(--fg-muted);
+  opacity: 0.8;
+}
+
+.input-field:focus {
+  border-color: var(--border-accent);
   outline: none;
 }
 
-/* Text legibility shadows for busy backgrounds */
-.text-shadow-sm {
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
-}
-.text-shadow-md {
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8), 0 0 12px rgba(0, 0, 0, 0.5);
-}
-.text-shadow-lg {
-  text-shadow: 0 3px 6px rgba(0, 0, 0, 0.9), 0 0 20px rgba(0, 0, 0, 0.6);
-}
-.text-shadow-glow {
-  text-shadow: 0 0 20px var(--glass-glow);
+.btn-primary {
+  background-color: var(--accent);
+  color: var(--fg-on-accent);
+  border-radius: var(--radius-control);
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 140ms ease-out, filter 160ms ease-out, opacity 160ms ease-out;
 }
 
-/* ============================================================
-   STAR WARS THEME SPECIFIC STYLES & LIGHTSABER GLOWS
-   ============================================================ */
-
-.star-wars-theme {
-  --background: #05070E;
-  --glass-bg: rgba(6, 11, 25, 0.82);
-  --glass-border: rgba(0, 229, 255, 0.35);
-  --glass-glow: rgba(0, 229, 255, 0.4);
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
 }
 
-.star-wars-theme h1,
-.star-wars-theme h2,
-.star-wars-theme h3,
-.star-wars-theme .font-black {
-  font-family: 'Orbitron', var(--font-sans), sans-serif;
-  letter-spacing: 0.05em;
+.btn-primary:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
-.star-wars-theme .glass-panel {
-  border-color: rgba(0, 229, 255, 0.3);
-  box-shadow: 0 15px 35px -10px rgba(0, 0, 0, 0.8), 0 0 18px rgba(0, 229, 255, 0.12), inset 0 0 15px rgba(0, 229, 255, 0.05);
+.btn-secondary {
+  background-color: var(--bg-elevated);
+  color: var(--fg-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 140ms ease-out, border-color 160ms ease-out, background-color 160ms ease-out;
 }
 
-.star-wars-theme .glass-panel-heavy {
-  border-color: rgba(0, 229, 255, 0.45);
-  box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.9), 0 0 25px rgba(0, 229, 255, 0.18), inset 0 0 20px rgba(0, 229, 255, 0.08);
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background-color: var(--bg-subtle);
 }
 
-/* Lightsaber glowing divider */
-.lightsaber-divider {
+.btn-secondary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn-danger {
+  background-color: var(--status-danger-bg);
+  color: var(--status-danger);
+  border: 1px solid color-mix(in srgb, var(--status-danger) 35%, transparent);
+  border-radius: var(--radius-control);
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 140ms ease-out, background-color 160ms ease-out;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--status-danger) 24%, transparent);
+}
+
+.btn-danger:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* ============================================================================
+   THEMED IMMERSIVE SIGNATURES (SMILING FRIENDS & STAR WARS)
+   ============================================================================ */
+
+/* Theme-aware horizontal rule */
+.theme-divider {
+  height: 1px;
+  background-color: var(--border-default);
+}
+
+[data-theme="star_wars"] .theme-divider {
   height: 2px;
-  background: linear-gradient(90deg, transparent, #00E5FF, #FFFFFF, #00E5FF, transparent);
-  box-shadow: 0 0 10px #00E5FF, 0 0 20px #00E5FF;
+  background: linear-gradient(90deg, transparent, #22d3ee 20%, #e0f7ff 50%, #22d3ee 80%, transparent);
 }
 
-.lightsaber-divider-red {
+[data-theme="smiling_friends"] .theme-divider {
   height: 2px;
-  background: linear-gradient(90deg, transparent, #FF1E56, #FFFFFF, #FF1E56, transparent);
-  box-shadow: 0 0 10px #FF1E56, 0 0 20px #FF1E56;
+  background-color: var(--border-default);
 }
 
-/* ============================================================
-   SMILING FRIENDS THEME SPECIFIC STYLES & MIXED-MEDIA ANIMATIONS
-   ============================================================ */
-
-.smiling-theme {
-  --background: #120e03;
-  --glass-bg: rgba(30, 22, 5, 0.78);
-  --glass-border: rgba(234, 179, 8, 0.4);
-  --glass-glow: rgba(234, 179, 8, 0.3);
+/* Star Wars crisp HUD corner markers on hero card */
+[data-theme="star_wars"] .ledger-hero {
+  background-image:
+    linear-gradient(135deg, rgba(34, 211, 238, 0.08) 0%, transparent 45%),
+    linear-gradient(315deg, rgba(251, 55, 103, 0.07) 0%, transparent 45%);
+  border-color: rgba(34, 211, 238, 0.45);
 }
 
-.smiling-theme h1,
-.smiling-theme h2,
-.smiling-theme h3,
-.smiling-theme .font-black {
-  font-family: 'Fredoka', 'Bungee', cursive, sans-serif;
-  letter-spacing: 0.02em;
+[data-theme="star_wars"] .font-display {
+  letter-spacing: 0.03em;
 }
 
-/* Mixed-Media Wobbly Hand-Drawn Jitter */
-@keyframes wobbly-jitter {
-  0% { transform: translate(0, 0) rotate(0deg); }
-  25% { transform: translate(-1px, 1px) rotate(-0.5deg); }
-  50% { transform: translate(1px, -1px) rotate(0.5deg); }
-  75% { transform: translate(-1px, -1px) rotate(-0.3deg); }
-  100% { transform: translate(0, 0) rotate(0deg); }
+/* Smiling Friends mixed-media stop-motion micro-animations (GPU transform only) */
+@keyframes sf-stop-motion-pop {
+  0% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-1.2deg) scale(1.02); }
+  50% { transform: rotate(1.1deg) scale(0.99); }
+  75% { transform: rotate(-0.6deg) scale(1.01); }
+  100% { transform: rotate(0deg) scale(1); }
 }
 
-/* Claymation Stop-Motion 8fps Effect */
-@keyframes claymation-step {
-  0% { transform: scale(1); filter: brightness(1); }
-  33% { transform: scale(1.02) rotate(1deg); filter: brightness(1.05); }
-  66% { transform: scale(0.99) rotate(-1deg); filter: brightness(0.98); }
-  100% { transform: scale(1); filter: brightness(1); }
+[data-theme="smiling_friends"] .ledger-hero {
+  border-color: #facc15;
 }
 
-.claymation-anim {
-  animation: claymation-step 1.2s steps(4) infinite;
+[data-theme="smiling_friends"] .theme-stamp {
+  font-family: var(--font-sf-stamp), var(--font-display), sans-serif;
 }
 
-.wobbly-hover:hover {
-  animation: wobbly-jitter 0.3s infinite ease-in-out;
+[data-theme="smiling_friends"] .sf-interactive:hover {
+  animation: sf-stop-motion-pop 0.42s steps(4) 1;
 }
 
-/* ============================================================
-   TOUCH FEEDBACK & SPRING ANIMATIONS
-   ============================================================ */
+[data-theme="smiling_friends"] .sf-badge-motion {
+  animation: sf-stop-motion-pop 2.4s steps(4) infinite;
+}
+
+/* ============================================================================
+   PERFORMANCE & MOTION SAFETY
+   ============================================================================ */
+
+.list-virtualized {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 96px;
+}
 
 .touch-feedback {
-  transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.15s ease;
-  will-change: transform;
+  transition: transform 140ms ease-out, opacity 140ms ease-out;
 }
+
 .touch-feedback:active {
-  transform: scale(0.96);
-  opacity: 0.9;
+  transform: scale(0.97);
 }
 
-@keyframes springScale {
-  0% { transform: scale(0.92); opacity: 0; }
-  60% { transform: scale(1.02); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
+@keyframes sheetSlideUp {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 
-@keyframes springUp {
-  0% { transform: translateY(40px); opacity: 0; }
-  60% { transform: translateY(-4px); opacity: 1; }
-  100% { transform: translateY(0); opacity: 1; }
+.animate-sheet-up {
+  animation: sheetSlideUp 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-@keyframes springFadeIn {
-  0% { transform: translateY(12px) scale(0.98); opacity: 0; }
-  100% { transform: translateY(0) scale(1); opacity: 1; }
-}
-
-.animate-spring-scale {
-  animation: springScale 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-}
-
-.animate-spring-up {
-  animation: springUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-}
-
-.animate-spring-fade-in {
-  animation: springFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-/* ============================================================
-   MOBILE SCROLLBAR & SNAP CAROUSEL
-   ============================================================ */
-
+/* Custom subtle themed scrollbars */
 .custom-scrollbar::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+  width: 6px;
+  height: 6px;
 }
+
 .custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.2);
+  background: transparent;
 }
+
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 4px;
+  background: var(--border-strong);
+  border-radius: 999px;
 }
 
 .snap-carousel {
@@ -262,9 +398,45 @@ button, [role="button"], a {
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 }
+
 .snap-carousel::-webkit-scrollbar {
   display: none;
 }
+
 .snap-carousel > * {
   scroll-snap-align: start;
+}
+
+/* Legacy compatibility aliases (used temporarily by Phase 2 game components until rewritten) */
+.glass-panel {
+  background-color: var(--bg-surface);
+  border: var(--card-border-width) solid var(--border-default);
+}
+
+.glass-panel-heavy {
+  background-color: var(--bg-elevated);
+  border: var(--card-border-width) solid var(--border-default);
+  box-shadow: var(--surface-shadow);
+}
+
+.glass-input {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-default);
+  color: var(--fg-primary);
+}
+
+.glass-input:focus {
+  border-color: var(--border-accent);
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

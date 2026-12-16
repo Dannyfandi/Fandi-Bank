@@ -20,6 +20,8 @@ export async function sendMessage(formData: FormData) {
 
   // Revalidate both views so it appears instantly for both
   revalidatePath('/dashboard')
+  revalidatePath('/messages')
   revalidatePath('/admin')
+  revalidatePath('/admin/inbox')
   return null
 }

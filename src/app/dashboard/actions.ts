@@ -25,6 +25,8 @@ export async function submitTicketRequest(formData: FormData) {
   }
 
   revalidatePath('/dashboard')
+  revalidatePath('/events')
+  revalidatePath('/admin')
   return null
 }
 
@@ -49,6 +51,7 @@ export async function submitVisitRequest(formData: FormData) {
   }
 
   revalidatePath('/dashboard')
+  revalidatePath('/events')
   revalidatePath('/admin')
   return null
 }
@@ -89,12 +92,14 @@ export async function submitSuggestion(formData: FormData) {
   }
 
   revalidatePath('/admin')
-  return { success: 'Suggestion submitted! 🎉' }
+  revalidatePath('/admin/inbox')
+  return { success: 'Suggestion submitted!' }
 }
 
 export async function rsvpEvent(formData: FormData) {
-  const invId = formData.get('invitationId') as string
+  const invId = (formData.get('invitationId') || formData.get('invId')) as string
   const newStatus = formData.get('status') as string
+  if (!invId || !newStatus) throw new Error('Invalid RSVP payload')
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -150,7 +155,9 @@ export async function rsvpEvent(formData: FormData) {
   await supabase.from('event_invitations').update({ status: newStatus }).eq('id', invId)
 
   revalidatePath('/dashboard')
+  revalidatePath('/events')
   revalidatePath('/admin')
+  revalidatePath('/admin/events')
 }
 
 export async function cancelVisitRequest(formData: FormData) {
@@ -192,7 +199,9 @@ export async function cancelVisitRequest(formData: FormData) {
   await supabase.from('visit_requests').delete().eq('id', visitId)
 
   revalidatePath('/dashboard')
+  revalidatePath('/events')
   revalidatePath('/admin')
+  revalidatePath('/admin/events')
 }
 
 export async function updateSmilingFriendsProgress(formData: FormData) {
@@ -220,7 +229,7 @@ export async function updateSmilingFriendsProgress(formData: FormData) {
      }
   }
 
-  const updates: any = { sf_progress: progress }
+  const updates: { sf_progress: Record<string, unknown>; active_theme?: string } = { sf_progress: progress }
   if (themeUnlocked) updates.active_theme = 'smiling_friends'
   await supabase.from('profiles').update(updates).eq('id', user.id)
 
@@ -252,7 +261,9 @@ export async function resetSmilingFriends() {
 
   revalidatePath('/', 'layout')
   revalidatePath('/admin')
+  revalidatePath('/admin/inbox')
   revalidatePath('/dashboard')
+  revalidatePath('/games')
   revalidatePath('/games/smiling-friends')
 }
 
@@ -276,7 +287,9 @@ export async function unlockSmilingFriendsAdmin() {
 
   revalidatePath('/', 'layout')
   revalidatePath('/admin')
+  revalidatePath('/admin/inbox')
   revalidatePath('/dashboard')
+  revalidatePath('/games')
   revalidatePath('/games/smiling-friends')
 }
 
@@ -300,7 +313,9 @@ export async function unlockStarWarsAdmin() {
 
   revalidatePath('/', 'layout')
   revalidatePath('/admin')
+  revalidatePath('/admin/inbox')
   revalidatePath('/dashboard')
+  revalidatePath('/games')
   revalidatePath('/admin/sandbox/star-wars')
   revalidatePath('/games/star-wars')
 }
@@ -325,7 +340,9 @@ export async function resetStarWarsProgress() {
 
   revalidatePath('/', 'layout')
   revalidatePath('/admin')
+  revalidatePath('/admin/inbox')
   revalidatePath('/dashboard')
+  revalidatePath('/games')
   revalidatePath('/admin/sandbox/star-wars')
   revalidatePath('/games/star-wars')
 }
@@ -350,7 +367,7 @@ export async function updateStarWarsProgress(characterId: string) {
     progress.sw_theme_unlocked = true
   }
 
-  const updates: any = { sf_progress: progress }
+  const updates: { sf_progress: Record<string, unknown>; active_theme?: string } = { sf_progress: progress }
   if (themeUnlocked) updates.active_theme = 'star_wars'
 
   await supabase.from('profiles').update(updates).eq('id', user.id)
@@ -372,7 +389,103 @@ export async function updateTheme(themeStr: string) {
 
   revalidatePath('/', 'layout')
   revalidatePath('/admin')
+  revalidatePath('/admin/inbox')
   revalidatePath('/dashboard')
+  revalidatePath('/games')
+}
+
+export async function awardGameCoins(
+  requestedDelta: number,
+  gameId: string = 'arcade'
+): Promise<{ ok: boolean; awarded: number; coins: number; version: number; remainingInWindow: number }> {
+  const MAX_COINS_PER_MIN = 50
+  const cleanDelta = Math.max(0, Math.floor(requestedDelta))
+  if (cleanDelta <= 0) {
+    return { ok: false, awarded: 0, coins: 0, version: 0, remainingInWindow: MAX_COINS_PER_MIN }
+  }
+
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) {
+    return { ok: false, awarded: 0, coins: 0, version: 0, remainingInWindow: 0 }
+  }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('fandi_coins, coin_sync_version, sf_progress')
+    .eq('id', user.id)
+    .single()
+
+  if (!profile) {
+    return { ok: false, awarded: 0, coins: 0, version: 0, remainingInWindow: 0 }
+  }
+
+  const nowMs = Date.now()
+  const cutoffIso = new Date(nowMs - 60_000).toISOString()
+
+  // Try optional additive table coin_earn_logs first; fall back seamlessly to sf_progress.coin_window
+  let earnedLastMin = 0
+  let useLogTable = true
+  const { data: recentLogs, error: logsErr } = await supabase
+    .from('coin_earn_logs')
+    .select('amount')
+    .eq('user_id', user.id)
+    .gte('created_at', cutoffIso)
+
+  const progress: Record<string, unknown> = { ...(profile.sf_progress || {}) }
+
+  if (!logsErr && Array.isArray(recentLogs)) {
+    earnedLastMin = recentLogs.reduce((sum, row) => sum + Number(row.amount || 0), 0)
+  } else {
+    useLogTable = false
+    const rawWindow: Array<{ ts: number; amount: number }> = Array.isArray(progress.coin_window)
+      ? progress.coin_window
+      : []
+    const activeWindow = rawWindow.filter((e) => nowMs - Number(e.ts || 0) < 60_000)
+    earnedLastMin = activeWindow.reduce((sum, e) => sum + Number(e.amount || 0), 0)
+    progress.coin_window = activeWindow
+  }
+
+  const remaining = Math.max(0, MAX_COINS_PER_MIN - earnedLastMin)
+  const awarded = Math.min(cleanDelta, remaining)
+  const currentCoins = profile.fandi_coins || 0
+  const currentVersion = profile.coin_sync_version || 0
+
+  if (awarded <= 0) {
+    return { ok: true, awarded: 0, coins: currentCoins, version: currentVersion, remainingInWindow: 0 }
+  }
+
+  const nextCoins = currentCoins + awarded
+  const nextVersion = currentVersion + 1
+
+  if (useLogTable) {
+    await supabase.from('coin_earn_logs').insert({
+      user_id: user.id,
+      game_id: gameId,
+      amount: awarded,
+    })
+    await supabase
+      .from('profiles')
+      .update({ fandi_coins: nextCoins, coin_sync_version: nextVersion })
+      .eq('id', user.id)
+  } else {
+    const existingWindow = Array.isArray(progress.coin_window) ? progress.coin_window : []
+    progress.coin_window = [...existingWindow, { ts: nowMs, amount: awarded }]
+    await supabase
+      .from('profiles')
+      .update({ fandi_coins: nextCoins, coin_sync_version: nextVersion, sf_progress: progress })
+      .eq('id', user.id)
+  }
+
+  revalidatePath('/shop')
+  revalidatePath('/games')
+  return {
+    ok: true,
+    awarded,
+    coins: nextCoins,
+    version: nextVersion,
+    remainingInWindow: Math.max(0, remaining - awarded),
+  }
 }
 
 // -------------------------------------------------------
@@ -548,6 +661,7 @@ export async function requestPrize(itemName: string, cost: number): Promise<{ su
   }
 
   revalidatePath('/dashboard')
+  revalidatePath('/shop')
   revalidatePath('/admin')
   return { success: true, message: 'Prize requested!', newCoins }
 }
@@ -571,8 +685,10 @@ export async function orderHappyShopWithLoan(itemName: string, amountCOP: number
   }
 
   revalidatePath('/dashboard')
+  revalidatePath('/shop')
   revalidatePath('/admin')
-  return { success: true, message: '¡Pedido agregado a tu saldo como préstamo!' }
+  revalidatePath('/admin/ledger')
+  return { success: true, message: 'Pedido agregado a tu saldo como préstamo.' }
 }
 
 export async function orderHappyShopWithCoins(itemName: string, coinCost: number) {
@@ -635,23 +751,14 @@ export async function suggestUserEvent(formData: FormData) {
   const photoUrl = (formData.get('photoUrl') as string) || ''
   const invitedUsers = formData.getAll('invitedUsers') as string[]
 
-  let dateDisplay = ''
-  if (dateMode === 'range' && dateStart && dateEnd) {
-    dateDisplay = `${dateStart} al ${dateEnd}`
-  } else if (dateSingle) {
-    dateDisplay = dateSingle
-  } else {
-    dateDisplay = new Date().toISOString().split('T')[0]
-  }
-
   const timeSlotsText = timeSlots.length > 0 ? timeSlots.join(', ') : 'Cualquier horario'
-  const formattedLocation = `📍 ${location} | ⏰ Horarios: ${timeSlotsText} | 💰 Est: $${Number(price).toLocaleString('es-CO')}`
+  const formattedLocation = `${location} · ${timeSlotsText} · Est. $${Number(price).toLocaleString('es-CO')}`
 
   const { data: event, error: evtErr } = await supabase
     .from('events')
     .insert({
-      title: `✨ [Sugerido] ${title}`,
-      event_date: dateSingle ? `${dateSingle}T12:00:00` : new Date().toISOString(),
+      title: `[Sugerido] ${title}`,
+      event_date: dateSingle ? `${dateSingle}T12:00:00` : (dateStart ? `${dateStart}T12:00:00` : new Date().toISOString()),
       location: formattedLocation,
       poster_url: photoUrl || null,
     })
@@ -660,6 +767,19 @@ export async function suggestUserEvent(formData: FormData) {
 
   if (evtErr || !event) {
     return { success: false, message: 'Error creando el evento sugerido' }
+  }
+
+  // Optional additive structured metadata (silently skipped if migration has not run yet)
+  try {
+    await supabase.from('event_suggestions_meta').insert({
+      event_id: event.id,
+      created_by: user.id,
+      estimated_price: Math.max(0, Math.floor(Number(price) || 0)),
+      date_end: dateMode === 'range' && dateEnd ? dateEnd : null,
+      time_slots: timeSlots,
+    })
+  } catch {
+    // Graceful fallback: formatted fields already stored in events
   }
 
   // Invite creator as accepted
@@ -673,7 +793,7 @@ export async function suggestUserEvent(formData: FormData) {
 
   // Invite selected friends
   invitedUsers.forEach((uid) => {
-    if (uid !== user.id) {
+    if (uid && uid !== user.id) {
       invites.push({
         event_id: event.id,
         user_id: uid,
@@ -685,6 +805,8 @@ export async function suggestUserEvent(formData: FormData) {
   await supabase.from('event_invitations').insert(invites)
 
   revalidatePath('/dashboard')
+  revalidatePath('/events')
   revalidatePath('/admin')
-  return { success: true, message: '¡Evento sugerido e invitaciones enviadas a tus amigos!' }
+  revalidatePath('/admin/events')
+  return { success: true, message: 'Evento sugerido e invitaciones enviadas.' }
 }

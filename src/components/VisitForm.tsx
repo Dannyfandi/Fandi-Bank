@@ -4,112 +4,115 @@ import { useState } from 'react'
 import { MapPin, CalendarClock } from 'lucide-react'
 import { submitVisitRequest } from '@/app/dashboard/actions'
 import { SubmitButton } from './SubmitButton'
+import { getDictionary, type Locale } from '@/lib/i18n'
 
-export function VisitForm() {
+export function VisitForm({
+  lang = 'es',
+  onSuccess,
+}: {
+  lang?: Locale
+  onSuccess?: () => void
+}) {
+  const t = getDictionary(lang)
   const [loading, setLoading] = useState(false)
-  const [msg, setMsg] = useState('')
+  const [status, setStatus] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
 
   const handleDirections = () => {
     window.open(
       'https://www.google.com/maps/dir/?api=1&destination=Calle+33+%2317+-+56,+Bogota,+Colombia',
-      '_blank'
+      '_blank',
+      'noopener,noreferrer'
     )
   }
 
   const handleSubmit = async (formData: FormData) => {
     if (loading) return
     setLoading(true)
-    setMsg('')
+    setStatus(null)
     const err = await submitVisitRequest(formData)
-    if (err) setMsg(err)
-    else setMsg('Pending for approval ⏳')
     setLoading(false)
+    if (err) {
+      setStatus({ type: 'err', text: err })
+    } else {
+      setStatus({ type: 'ok', text: t.forms.pendingApproval })
+      if (onSuccess) setTimeout(onSuccess, 1200)
+    }
   }
 
   return (
     <div className="space-y-4">
       <form action={handleSubmit} className="space-y-3.5">
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-[10px] uppercase font-black tracking-widest text-zinc-400 pl-1 block mb-1">
-              Date
+          <div className="space-y-1.5">
+            <label htmlFor="visit-date" className="text-xs font-semibold text-[var(--fg-secondary)] block">
+              {t.forms.visitDate}
             </label>
             <input
+              id="visit-date"
               type="date"
               name="date"
               required
-              className="w-full px-3 py-2.5 glass-input rounded-2xl text-zinc-100 text-xs"
+              className="input-field px-3 py-3 text-sm"
             />
           </div>
-          <div>
-            <label className="text-[10px] uppercase font-black tracking-widest text-zinc-400 pl-1 block mb-1">
-              ETA
+          <div className="space-y-1.5">
+            <label htmlFor="visit-time" className="text-xs font-semibold text-[var(--fg-secondary)] block">
+              {t.forms.visitTime}
             </label>
             <input
+              id="visit-time"
               type="time"
               name="time"
               required
-              className="w-full px-3 py-2.5 glass-input rounded-2xl text-zinc-100 text-xs"
+              className="input-field px-3 py-3 text-sm"
             />
           </div>
         </div>
 
-        <div>
-          <label className="text-[10px] uppercase font-black tracking-widest text-zinc-400 pl-1 block mb-1">
-            Stay Plan
+        <div className="space-y-1.5">
+          <label htmlFor="visit-stay" className="text-xs font-semibold text-[var(--fg-secondary)] block">
+            {t.forms.stayPlan}
           </label>
-          <select
-            name="stay"
-            required
-            className="w-full px-3.5 py-3 glass-input rounded-2xl text-zinc-100 text-xs bg-zinc-900"
-          >
-            <option value="" className="bg-zinc-900 text-zinc-400">
-              Select option...
-            </option>
-            <option value="I will not stay" className="bg-zinc-900 text-white">
-              I will not stay
-            </option>
-            <option value="I will stay 1 night" className="bg-zinc-900 text-white">
-              I will stay 1 night
-            </option>
-            <option value="I will stay 2+ nights" className="bg-zinc-900 text-white">
-              I will stay 2+ nights
-            </option>
-            <option value="I will 90% stay but not sure" className="bg-zinc-900 text-white">
-              I will 90% stay but not sure
-            </option>
-            <option value="I will 90% go but not sure" className="bg-zinc-900 text-white">
-              I will 90% go but not sure
-            </option>
+          <select id="visit-stay" name="stay" required className="input-field px-3.5 py-3 text-sm">
+            <option value="">{t.forms.selectOption}</option>
+            {t.forms.stayOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
           </select>
         </div>
 
         <SubmitButton
-          loadingText="Sending..."
           fallbackLoading={loading}
-          className="w-full py-3.5 bg-neutral-900 hover:bg-neutral-800 text-fuchsia-400 border border-fuchsia-500/30 font-black uppercase tracking-wider text-xs rounded-2xl flex items-center justify-center gap-2 transition-all touch-feedback shadow-md"
+          loadingText={t.common.submitting}
+          className="w-full min-h-12 px-4 text-sm btn-primary"
         >
-          <CalendarClock className="w-4 h-4" /> Request Visit
+          <CalendarClock className="w-4 h-4" />
+          <span>{t.forms.requestVisitBtn}</span>
         </SubmitButton>
 
-        {msg && (
+        {status && (
           <p
-            className={`text-xs text-center font-bold p-2.5 rounded-xl border ${
-              msg.includes('🎉') || msg.includes('Pending')
-                ? 'bg-purple-500/15 text-purple-300 border-purple-500/30'
-                : 'text-red-400 bg-red-500/15 border-red-500/30'
+            role="status"
+            className={`text-xs font-semibold text-center p-3 rounded-[10px] ${
+              status.type === 'ok'
+                ? 'bg-[var(--status-success-bg)] text-[var(--status-success)]'
+                : 'bg-[var(--status-danger-bg)] text-[var(--status-danger)]'
             }`}
           >
-            {msg}
+            {status.text}
           </p>
         )}
       </form>
 
       <button
+        type="button"
         onClick={handleDirections}
-        className="w-full py-3.5 bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-500 hover:to-purple-500 text-white font-black uppercase tracking-wider text-xs rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-fuchsia-600/25 transition-all touch-feedback"
+        className="w-full min-h-12 px-4 text-sm btn-secondary flex items-center justify-center gap-2"
       >
-        <MapPin className="w-4 h-4" /> Get Directions
+        <MapPin className="w-4 h-4 text-[var(--accent-bright)]" />
+        <span>{t.forms.getDirections}</span>
       </button>
     </div>
   )

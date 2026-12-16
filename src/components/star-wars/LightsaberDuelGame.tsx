@@ -28,6 +28,7 @@ export function LightsaberDuelGame({
   const [targets, setTargets] = useState<Target[]>([])
   const [sparks, setSparks] = useState<{ id: number; x: number; y: number }[]>([])
   const [gameOver, setGameOver] = useState(false)
+  const [earnedCoins, setEarnedCoins] = useState(0)
 
   const targetIdRef = useRef(0)
   const sparkIdRef = useRef(0)
@@ -44,8 +45,18 @@ export function LightsaberDuelGame({
     setTargets([])
     setGameOver(false)
     earnedCoinsRef.current = 0
+    setEarnedCoins(0)
     starWarsAudio.playLightsaberIgnite()
   }
+
+  const endGame = useCallback(() => {
+    setIsPlaying(false)
+    setGameOver(true)
+    setTargets([])
+    if (intervalRef.current) clearInterval(intervalRef.current)
+    if (timerRef.current) clearInterval(timerRef.current)
+    if (onComplete) onComplete()
+  }, [onComplete])
 
   // 60-Second hard game timer
   useEffect(() => {
@@ -64,16 +75,7 @@ export function LightsaberDuelGame({
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
     }
-  }, [isPlaying, gameOver])
-
-  const endGame = useCallback(() => {
-    setIsPlaying(false)
-    setGameOver(true)
-    setTargets([])
-    if (intervalRef.current) clearInterval(intervalRef.current)
-    if (timerRef.current) clearInterval(timerRef.current)
-    if (onComplete) onComplete()
-  }, [onComplete])
+  }, [isPlaying, gameOver, endGame])
 
   // Spawning logic with dynamic acceleration
   useEffect(() => {
@@ -168,6 +170,7 @@ export function LightsaberDuelGame({
     // Award +2 coins (capped around ~40 coins per game session)
     if (earnedCoinsRef.current < 40) {
       earnedCoinsRef.current += 2
+      setEarnedCoins(earnedCoinsRef.current)
       onAddCoins(2)
     }
   }
@@ -246,7 +249,7 @@ export function LightsaberDuelGame({
             </h4>
             <p className="text-xs text-zinc-300">
               Paradas: <strong className="text-cyan-400">{score}</strong> · Monedas
-              Ganadas: <strong className="text-emerald-400">+{earnedCoinsRef.current}</strong>
+              Ganadas: <strong className="text-emerald-400">+{earnedCoins}</strong>
             </p>
             <button
               onClick={startGame}
@@ -309,7 +312,7 @@ export function LightsaberDuelGame({
           Combo: <strong className="text-amber-400">{combo}x</strong>
         </span>
         <span className="text-emerald-400 font-black">
-          +{earnedCoinsRef.current} Coins
+          +{earnedCoins} Coins
         </span>
       </div>
     </div>

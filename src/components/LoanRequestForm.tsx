@@ -1,68 +1,82 @@
 'use client'
 
 import { useState } from 'react'
-import { Landmark } from 'lucide-react'
+import { Landmark, Info } from 'lucide-react'
 import { submitLoanRequest } from '@/app/dashboard/actions'
 import { SubmitButton } from './SubmitButton'
+import { getDictionary, type Locale } from '@/lib/i18n'
 
-export function LoanRequestForm() {
+export function LoanRequestForm({
+  lang = 'es',
+  onSuccess,
+}: {
+  lang?: Locale
+  onSuccess?: () => void
+}) {
+  const t = getDictionary(lang)
   const [loading, setLoading] = useState(false)
-  const [msg, setMsg] = useState('')
+  const [status, setStatus] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
 
   const handleSubmit = async (formData: FormData) => {
     if (loading) return
     setLoading(true)
+    setStatus(null)
     const err = await submitLoanRequest(formData)
-    if (err) setMsg(err)
-    else setMsg('Pending for approval ⏳')
     setLoading(false)
+    if (err) {
+      setStatus({ type: 'err', text: err })
+    } else {
+      setStatus({ type: 'ok', text: t.forms.pendingApproval })
+      if (onSuccess) setTimeout(onSuccess, 1200)
+    }
   }
 
   return (
     <form action={handleSubmit} className="space-y-4">
-      <div className="p-4 bg-amber-950/40 border border-amber-500/25 rounded-2xl text-xs sm:text-sm text-amber-200/90 leading-relaxed shadow-inner">
-        <strong className="text-amber-400 block mb-1.5 text-sm sm:text-base font-bold">
-          Fandi Bank Loans:
-        </strong>
-        Need extra cash? Request up to <strong>$500.000 COP</strong>!
-        <br />
-        <br />
-        <em className="text-amber-300 relative z-10">
-          Note: Loans automatically accrue a simple <strong>0.051% daily interest</strong> based strictly on the original principal. No interest-over-interest!
-        </em>
+      <div className="p-3.5 rounded-[12px] bg-[var(--status-warning-bg)] border border-[var(--border-default)] text-xs text-[var(--fg-secondary)] leading-relaxed space-y-1">
+        <p className="font-bold text-[var(--status-warning)] flex items-center gap-2">
+          <Info className="w-4 h-4 shrink-0" />
+          {t.forms.loanRuleTitle}
+        </p>
+        <p>{t.forms.loanRuleBody}</p>
       </div>
 
-      <div>
-        <label className="text-[10px] uppercase font-black tracking-widest text-zinc-400 pl-1 block mb-1">
-          Amount (COP)
+      <div className="space-y-1.5">
+        <label htmlFor="loan-amount" className="text-xs font-semibold text-[var(--fg-secondary)] block">
+          {t.forms.amountCOP}
         </label>
         <input
+          id="loan-amount"
           name="amount"
           type="number"
+          inputMode="numeric"
           required
-          placeholder="Max 500000"
-          max="500000"
-          min="1000"
-          className="w-full px-4 py-3 glass-input rounded-2xl text-zinc-100 placeholder-zinc-500 text-sm"
+          placeholder={t.forms.maxLoanPlaceholder}
+          max={500000}
+          min={1000}
+          className="input-field px-3.5 py-3 text-sm tabular-nums"
         />
       </div>
 
       <SubmitButton
-        loadingText="Requesting..."
-        className="w-full py-3.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-black uppercase tracking-wider text-xs rounded-2xl flex items-center justify-center gap-2 transition-all touch-feedback shadow-lg shadow-amber-600/25"
+        fallbackLoading={loading}
+        loadingText={t.common.submitting}
+        className="w-full min-h-12 px-4 text-sm btn-primary"
       >
-        <Landmark className="w-4 h-4" /> Request Loan
+        <Landmark className="w-4 h-4" />
+        <span>{t.forms.requestLoanBtn}</span>
       </SubmitButton>
 
-      {msg && (
+      {status && (
         <p
-          className={`text-xs text-center font-bold p-2.5 rounded-xl border ${
-            msg.includes('🎉') || msg.includes('Pending')
-              ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-              : 'text-red-400 bg-red-500/15 border-red-500/30'
+          role="status"
+          className={`text-xs font-semibold text-center p-3 rounded-[10px] ${
+            status.type === 'ok'
+              ? 'bg-[var(--status-success-bg)] text-[var(--status-success)]'
+              : 'bg-[var(--status-danger-bg)] text-[var(--status-danger)]'
           }`}
         >
-          {msg}
+          {status.text}
         </p>
       )}
     </form>

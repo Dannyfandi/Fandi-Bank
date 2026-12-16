@@ -2,37 +2,44 @@
 
 import { useState } from 'react'
 import {
-  Calendar,
   CalendarPlus,
-  Users,
   MapPin,
   DollarSign,
   Image as ImageIcon,
-  Clock,
-  CheckCircle,
+  Check,
   Loader2,
-  AlertCircle,
+  Sun,
+  Sunset,
+  Moon,
 } from 'lucide-react'
 import { suggestUserEvent } from '@/app/dashboard/actions'
-
-const TIME_SLOTS = [
-  { id: 'morning', label: '🌅 Mañana / Mediodía (8am - 1pm)' },
-  { id: 'afternoon', label: '☀️ Tarde (1pm - 6pm)' },
-  { id: 'night', label: '🌙 Noche (6pm en adelante)' },
-]
+import { getDictionary, type Locale } from '@/lib/i18n'
 
 export function SuggestEventForm({
   friends = [],
+  lang = 'es',
   onSuccess,
 }: {
-  friends?: any[]
+  friends?: Array<{ id: string; username: string | null; avatar_url?: string | null }>
+  lang?: Locale
   onSuccess?: () => void
 }) {
+  const t = getDictionary(lang)
   const [dateMode, setDateMode] = useState<'single' | 'range'>('single')
   const [selectedSlots, setSelectedSlots] = useState<string[]>(['afternoon'])
   const [selectedFriends, setSelectedFriends] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
-  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+
+  const slots = [
+    { id: 'morning', label: t.forms.slotMorning, icon: Sun },
+    { id: 'afternoon', label: t.forms.slotAfternoon, icon: Sunset },
+    { id: 'night', label: t.forms.slotNight, icon: Moon },
+  ]
+
+  const validFriends = (friends || []).filter(
+    (f) => f && f.id && typeof f.username === 'string' && f.username.trim().length > 0
+  )
 
   const toggleSlot = (id: string) => {
     setSelectedSlots((prev) =>
@@ -59,236 +66,206 @@ export function SuggestEventForm({
 
       const res = await suggestUserEvent(fd)
       if (res.success) {
-        setMsg({ type: 'success', text: res.message })
-        if (onSuccess) {
-          setTimeout(onSuccess, 1500)
-        }
+        setMsg({ type: 'ok', text: res.message })
+        if (onSuccess) setTimeout(onSuccess, 1200)
       } else {
-        setMsg({ type: 'error', text: res.message || 'Error al enviar sugerencia' })
+        setMsg({ type: 'err', text: res.message || 'Error' })
       }
-    } catch (err: any) {
-      setMsg({ type: 'error', text: err?.message || 'Error inesperado' })
+    } catch (err: unknown) {
+      setMsg({ type: 'err', text: err instanceof Error ? err.message : 'Error' })
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 text-zinc-100">
-      {/* Title */}
-      <div>
-        <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider block mb-1">
-          Nombre del Evento <span className="text-rose-400">*</span>
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="space-y-1.5">
+        <label htmlFor="se-title" className="text-xs font-semibold text-[var(--fg-secondary)] block">
+          {t.forms.suggEventName} *
         </label>
         <input
+          id="se-title"
           type="text"
           name="title"
           required
-          placeholder="Ej: Salida a comer alitas, Mirador, Película..."
-          className="w-full p-3 glass-input rounded-2xl text-sm text-zinc-100 placeholder-zinc-500"
+          placeholder={t.forms.suggEventPlaceholder}
+          className="input-field px-3.5 py-3 text-sm"
         />
       </div>
 
-      {/* Estimated Price */}
-      <div>
-        <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider block mb-1">
-          Precio Estimado por Persona / Total (COP) <span className="text-rose-400">*</span>
+      <div className="space-y-1.5">
+        <label htmlFor="se-price" className="text-xs font-semibold text-[var(--fg-secondary)] block">
+          {t.forms.suggEventPrice} *
         </label>
         <div className="relative">
-          <DollarSign className="w-4 h-4 text-emerald-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <DollarSign className="w-4 h-4 text-[var(--fg-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
+            id="se-price"
             type="number"
+            inputMode="numeric"
             name="price"
             required
-            placeholder="Ej: 25000"
-            className="w-full pl-10 pr-4 py-3 glass-input rounded-2xl text-sm text-zinc-100 placeholder-zinc-500"
+            placeholder="25000"
+            className="input-field pl-10 pr-3.5 py-3 text-sm tabular-nums"
           />
         </div>
       </div>
 
-      {/* Date Type Mode Selector */}
       <div className="space-y-2">
-        <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider block">
-          Fecha Sugerida (Opcional)
-        </label>
-        <div className="flex gap-2">
+        <span className="text-xs font-semibold text-[var(--fg-secondary)] block">
+          {t.forms.suggEventDate}
+        </span>
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => setDateMode('single')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
+            className={`min-h-10 px-3 rounded-[10px] text-xs font-bold border transition-colors cursor-pointer ${
               dateMode === 'single'
-                ? 'bg-fuchsia-500/20 border-fuchsia-400 text-fuchsia-300'
-                : 'bg-white/5 border-white/10 text-zinc-400'
+                ? 'bg-[var(--accent-soft)] border-[var(--border-accent)] text-[var(--accent-bright)]'
+                : 'bg-[var(--bg-input)] border-[var(--border-default)] text-[var(--fg-muted)]'
             }`}
           >
-            Fecha Específica
+            {t.forms.suggEventSingle}
           </button>
           <button
             type="button"
             onClick={() => setDateMode('range')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
+            className={`min-h-10 px-3 rounded-[10px] text-xs font-bold border transition-colors cursor-pointer ${
               dateMode === 'range'
-                ? 'bg-fuchsia-500/20 border-fuchsia-400 text-fuchsia-300'
-                : 'bg-white/5 border-white/10 text-zinc-400'
+                ? 'bg-[var(--accent-soft)] border-[var(--border-accent)] text-[var(--accent-bright)]'
+                : 'bg-[var(--bg-input)] border-[var(--border-default)] text-[var(--fg-muted)]'
             }`}
           >
-            Rango de Fechas
+            {t.forms.suggEventRange}
           </button>
         </div>
 
         {dateMode === 'single' ? (
-          <input
-            type="date"
-            name="dateSingle"
-            className="w-full p-3 glass-input rounded-2xl text-xs sm:text-sm text-zinc-100"
-          />
+          <input type="date" name="dateSingle" className="input-field px-3.5 py-3 text-sm" />
         ) : (
           <div className="grid grid-cols-2 gap-2">
-            <input
-              type="date"
-              name="dateStart"
-              placeholder="Desde"
-              className="w-full p-2.5 glass-input rounded-2xl text-xs text-zinc-100"
-            />
-            <input
-              type="date"
-              name="dateEnd"
-              placeholder="Hasta"
-              className="w-full p-2.5 glass-input rounded-2xl text-xs text-zinc-100"
-            />
+            <input type="date" name="dateStart" className="input-field px-3 py-3 text-sm" />
+            <input type="date" name="dateEnd" className="input-field px-3 py-3 text-sm" />
           </div>
         )}
       </div>
 
-      {/* Multi-select Time Slots */}
       <div className="space-y-1.5">
-        <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider block">
-          Rango de Horarios (Puedes seleccionar varios)
-        </label>
+        <span className="text-xs font-semibold text-[var(--fg-secondary)] block">
+          {t.forms.suggEventSlots}
+        </span>
         <div className="space-y-1.5">
-          {TIME_SLOTS.map((slot) => {
+          {slots.map((slot) => {
+            const Icon = slot.icon
             const isChecked = selectedSlots.includes(slot.id)
             return (
               <button
                 key={slot.id}
                 type="button"
                 onClick={() => toggleSlot(slot.id)}
-                className={`w-full p-2.5 rounded-xl border text-left text-xs font-bold flex items-center justify-between transition-colors touch-feedback ${
+                aria-pressed={isChecked}
+                className={`w-full min-h-11 px-3.5 py-2.5 rounded-[10px] border text-left text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
                   isChecked
-                    ? 'bg-purple-500/20 border-purple-400 text-purple-200'
-                    : 'bg-white/5 border-white/10 text-zinc-400'
+                    ? 'bg-[var(--accent-soft)] border-[var(--border-accent)] text-[var(--fg-primary)]'
+                    : 'bg-[var(--bg-input)] border-[var(--border-default)] text-[var(--fg-muted)]'
                 }`}
               >
-                <span>{slot.label}</span>
-                {isChecked && <CheckCircle className="w-4 h-4 text-purple-400" />}
+                <span className="flex items-center gap-2">
+                  <Icon className="w-4 h-4 shrink-0" />
+                  {slot.label}
+                </span>
+                {isChecked && <Check className="w-4 h-4 text-[var(--accent-bright)] shrink-0" />}
               </button>
             )
           })}
         </div>
       </div>
 
-      {/* Location (Optional) */}
-      <div>
-        <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider block mb-1">
-          Lugar / Ubicación (Opcional)
+      <div className="space-y-1.5">
+        <label htmlFor="se-loc" className="text-xs font-semibold text-[var(--fg-secondary)] block">
+          {t.forms.suggEventLocation}
         </label>
         <div className="relative">
-          <MapPin className="w-4 h-4 text-fuchsia-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <MapPin className="w-4 h-4 text-[var(--fg-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
+            id="se-loc"
             type="text"
             name="location"
-            placeholder="Ej: C.C. Santafé, Casa de Danny..."
-            className="w-full pl-10 pr-4 py-3 glass-input rounded-2xl text-sm text-zinc-100 placeholder-zinc-500"
+            placeholder={t.forms.suggEventLocationPh}
+            className="input-field pl-10 pr-3.5 py-3 text-sm"
           />
         </div>
       </div>
 
-      {/* Photo URL (Optional) */}
-      <div>
-        <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider block mb-1">
-          Foto / Poster URL (Opcional)
+      <div className="space-y-1.5">
+        <label htmlFor="se-photo" className="text-xs font-semibold text-[var(--fg-secondary)] block">
+          {t.forms.suggEventPhoto}
         </label>
         <div className="relative">
-          <ImageIcon className="w-4 h-4 text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <ImageIcon className="w-4 h-4 text-[var(--fg-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
+            id="se-photo"
             type="url"
             name="photoUrl"
             placeholder="https://..."
-            className="w-full pl-10 pr-4 py-3 glass-input rounded-2xl text-sm text-zinc-100 placeholder-zinc-500"
+            className="input-field pl-10 pr-3.5 py-3 text-sm"
           />
         </div>
       </div>
 
-      {/* Invite Friends */}
-      {(() => {
-        const validFriends = (friends || []).filter(
-          (f) => f && f.id && typeof f.username === 'string' && f.username.trim().length > 0
-        )
-
-        if (validFriends.length === 0) {
-          return (
-            <div className="p-3 rounded-2xl bg-white/5 border border-white/10 text-xs text-zinc-400">
-              <p>💡 Aún no tienes amigos confirmados para invitar. Puedes agregar amigos desde el menú de Amigos.</p>
-            </div>
-          )
-        }
-
-        return (
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider block">
-              Invitar Amigos ({selectedFriends.length} seleccionados)
-            </label>
-            <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto p-2 glass-panel rounded-2xl">
-              {validFriends.map((f) => {
-                const isSelected = selectedFriends.includes(f.id)
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => toggleFriend(f.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all touch-feedback cursor-pointer ${
-                      isSelected
-                        ? 'bg-fuchsia-500 text-white shadow-md'
-                        : 'bg-white/10 text-zinc-300 hover:bg-white/15'
-                    }`}
-                  >
-                    {f.username}
-                  </button>
-                )
-              })}
-            </div>
+      <div className="space-y-1.5">
+        <span className="text-xs font-semibold text-[var(--fg-secondary)] block">
+          {t.forms.suggEventFriends} ({selectedFriends.length})
+        </span>
+        {validFriends.length === 0 ? (
+          <p className="text-xs text-[var(--fg-muted)] p-3 rounded-[10px] bg-[var(--bg-input)] border border-[var(--border-default)]">
+            {t.forms.suggEventNoFriends}
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto p-2.5 rounded-[12px] bg-[var(--bg-input)] border border-[var(--border-default)]">
+            {validFriends.map((f) => {
+              const isSelected = selectedFriends.includes(f.id)
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => toggleFriend(f.id)}
+                  aria-pressed={isSelected}
+                  className={`min-h-9 px-3 rounded-[10px] text-xs font-semibold border transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'bg-[var(--accent)] text-[var(--fg-on-accent)] border-[var(--border-accent)]'
+                      : 'bg-[var(--bg-surface)] text-[var(--fg-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)]'
+                  }`}
+                >
+                  {f.username}
+                </button>
+              )
+            })}
           </div>
-        )
-      })()}
+        )}
+      </div>
 
       {msg && (
-        <div
-          className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 animate-spring-scale ${
-            msg.type === 'success'
-              ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-200'
-              : 'bg-red-950/80 border-red-500/40 text-red-200'
+        <p
+          role="status"
+          className={`text-xs font-semibold text-center p-3 rounded-[10px] ${
+            msg.type === 'ok'
+              ? 'bg-[var(--status-success-bg)] text-[var(--status-success)]'
+              : 'bg-[var(--status-danger-bg)] text-[var(--status-danger)]'
           }`}
         >
-          {msg.type === 'success' ? (
-            <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-          ) : (
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-          )}
-          <span>{msg.text}</span>
-        </div>
+          {msg.text}
+        </p>
       )}
 
       <button
         type="submit"
         disabled={loading}
-        className="w-full py-4 rounded-2xl bg-gradient-to-r from-fuchsia-500 via-pink-500 to-rose-500 hover:from-fuchsia-400 hover:to-pink-400 text-white font-black uppercase text-xs sm:text-sm tracking-wider shadow-lg shadow-fuchsia-500/30 transition-all flex items-center justify-center gap-2 touch-feedback disabled:opacity-50 cursor-pointer"
+        className="w-full min-h-12 px-4 text-sm btn-primary flex items-center justify-center gap-2 disabled:opacity-50"
       >
-        {loading ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
-        ) : (
-          <CalendarPlus className="w-4 h-4" />
-        )}
-        <span>Enviar Sugerencia de Evento</span>
+        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CalendarPlus className="w-4 h-4" />}
+        <span>{t.forms.suggEventSubmit}</span>
       </button>
     </form>
   )

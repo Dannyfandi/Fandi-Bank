@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "project": "Fandi Bank",
+  "defaultTheme": "normal",
+  "themes": {
+    "normal": {
+      "label": "Fandi Editorial",
+      "mode": "dark",
+      "colors": {
+        "bgCanvas": "#0b0911",
+        "bgSurface": "#14111e",
+        "bgElevated": "#1c172a",
+        "bgSubtle": "#241e35",
+        "bgInput": "#100d18",
+        "borderDefault": "#2d2542",
+        "borderStrong": "#463968",
+        "borderAccent": "#8b5cf6",
+        "fgPrimary": "#f5f3fa",
+        "fgSecondary": "#c9c1da",
+        "fgMuted": "#9b91b0",
+        "fgOnAccent": "#0b0911",
+        "accent": "#8b5cf6",
+        "accentBright": "#a78bfa",
+        "statusSuccess": "#34d399",
+        "statusWarning": "#fbbf24",
+        "statusDanger": "#fb7185",
+        "statusInfo": "#60a5fa"
+      },
+      "typography": {
+        "display": "Bricolage Grotesque",
+        "ui": "Schibsted Grotesk",
+        "mono": "JetBrains Mono"
+      },
+      "radii": {
+        "card": "16px",
+        "control": "12px"
+      }
+    },
+    "smiling_friends": {
+      "label": "Smiling Friends Labs",
+      "mode": "dark",
+      "colors": {
+        "bgCanvas": "#151108",
+        "bgSurface": "#211a0c",
+        "bgElevated": "#2c2210",
+        "bgSubtle": "#382c15",
+        "bgInput": "#191308",
+        "borderDefault": "#574316",
+        "borderStrong": "#eab308",
+        "borderAccent": "#facc15",
+        "fgPrimary": "#fffbeb",
+        "fgSecondary": "#efe2ba",
+        "fgMuted": "#c9b680",
+        "fgOnAccent": "#151108",
+        "accent": "#facc15",
+        "accentBright": "#fde047",
+        "statusSuccess": "#4ade80",
+        "statusWarning": "#fb923c",
+        "statusDanger": "#fb7185",
+        "statusInfo": "#38bdf8"
+      },
+      "typography": {
+        "display": "Fredoka",
+        "ui": "Fredoka",
+        "stamp": "Bungee",
+        "mono": "JetBrains Mono"
+      },
+      "radii": {
+        "card": "18px",
+        "control": "14px"
+      }
+    },
+    "star_wars": {
+      "label": "Star Wars: Galactic Edition",
+      "mode": "dark",
+      "colors": {
+        "bgCanvas": "#050811",
+        "bgSurface": "#0b1222",
+        "bgElevated": "#101b33",
+        "bgSubtle": "#162442",
+        "bgInput": "#080d1a",
+        "borderDefault": "#1c3a5e",
+        "borderStrong": "#22d3ee",
+        "borderAccent": "#22d3ee",
+        "fgPrimary": "#f0f7ff",
+        "fgSecondary": "#bfd7ed",
+        "fgMuted": "#88a9c7",
+        "fgOnAccent": "#050811",
+        "accent": "#22d3ee",
+        "accentBright": "#67e8f9",
+        "statusSuccess": "#34d399",
+        "statusWarning": "#fbbf24",
+        "statusDanger": "#fb3767",
+        "statusInfo": "#38bdf8"
+      },
+      "typography": {
+        "display": "Orbitron",
+        "ui": "Chakra Petch",
+        "mono": "JetBrains Mono"
+      },
+      "radii": {
+        "card": "12px",
+        "control": "10px"
+      }
+    }
+  }
+}

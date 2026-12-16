@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState, useRef, type CSSProperties } from 'react'
 import { Brain, Award, RotateCcw } from 'lucide-react'
 import { starWarsAudio } from '@/utils/starWarsAudio'
 
@@ -10,6 +10,8 @@ const HOLOCRONS = [
   { id: 2, name: 'Guardian Green', color: '#00FF66', freq: 550, emoji: '🟢' },
   { id: 3, name: 'Consular Gold', color: '#FFB800', freq: 660, emoji: '⭐' },
 ]
+
+const getRandomHolocronIndex = () => Math.floor(Math.random() * 4)
 
 export function HolocronMemoryGame({
   onAddCoins,
@@ -31,23 +33,6 @@ export function HolocronMemoryGame({
 
   const earnedRef = useRef(0)
 
-  const startGame = () => {
-    setIsPlaying(true)
-    setStage(1)
-    setGameOver(false)
-    setGameWon(false)
-    earnedRef.current = 0
-    setEarnedCoins(0)
-    startRound([Math.floor(Math.random() * 4)])
-  }
-
-  const startRound = (newSeq: number[]) => {
-    setSequence(newSeq)
-    setUserStep(0)
-    setIsDisplaying(true)
-    playSequence(newSeq)
-  }
-
   const playSequence = async (seq: number[]) => {
     // Speed increases slightly at higher levels for snappy play
     const stepDuration = Math.max(260, 480 - Math.min(seq.length * 6, 200))
@@ -63,6 +48,23 @@ export function HolocronMemoryGame({
       await new Promise((r) => setTimeout(r, pauseDuration))
     }
     setIsDisplaying(false)
+  }
+
+  const startRound = (newSeq: number[]) => {
+    setSequence(newSeq)
+    setUserStep(0)
+    setIsDisplaying(true)
+    playSequence(newSeq)
+  }
+
+  const startGame = () => {
+    setIsPlaying(true)
+    setStage(1)
+    setGameOver(false)
+    setGameWon(false)
+    earnedRef.current = 0
+    setEarnedCoins(0)
+    startRound([getRandomHolocronIndex()])
   }
 
   const handleHolocronTap = (index: number) => {
@@ -94,7 +96,7 @@ export function HolocronMemoryGame({
           setIsPlaying(false)
           if (onComplete) onComplete()
         } else {
-          const nextSeq = [...sequence, Math.floor(Math.random() * 4)]
+          const nextSeq = [...sequence, getRandomHolocronIndex()]
           setTimeout(() => startRound(nextSeq), 650)
         }
       } else {
@@ -226,7 +228,7 @@ export function HolocronMemoryGame({
                     {
                       '--glow': h.color,
                       borderColor: isActive ? '#FFFFFF' : undefined,
-                    } as any
+                    } as CSSProperties & { '--glow': string }
                   }
                 >
                   <div

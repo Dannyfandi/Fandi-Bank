@@ -1,19 +1,42 @@
 'use client'
 
-import { Languages } from 'lucide-react'
+import type { Locale } from '@/lib/i18n'
 
-export function LanguageToggle() {
-  const switchLanguage = (lang: string) => {
-    document.cookie = `NEXT_LOCALE=${lang}; path=/; max-age=31536000`
-    window.location.reload()
+function applyLocaleCookie(lang: Locale) {
+  document.cookie = `NEXT_LOCALE=${lang}; path=/; max-age=31536000; SameSite=Lax`
+  window.location.reload()
+}
+
+export function LanguageToggle({ currentLang = 'es' }: { currentLang?: Locale }) {
+  const switchLanguage = (lang: Locale) => {
+    if (lang === currentLang) return
+    applyLocaleCookie(lang)
   }
 
   return (
-    <div className="flex items-center gap-2 bg-zinc-900/30 backdrop-blur-xl px-3 py-1.5 rounded-full border border-white/10 shadow-lg">
-      <Languages className="w-4 h-4 text-purple-400" />
-      <button onClick={() => switchLanguage('en')} className="text-xs font-black tracking-widest text-zinc-300 hover:text-white transition-colors">EN</button>
-      <span className="text-zinc-700 text-xs">|</span>
-      <button onClick={() => switchLanguage('es')} className="text-xs font-black tracking-widest text-zinc-300 hover:text-white transition-colors">ES</button>
+    <div
+      role="group"
+      aria-label="Language"
+      className="inline-flex items-center p-0.5 rounded-[10px] bg-[var(--bg-input)] border border-[var(--border-default)]"
+    >
+      {(['es', 'en'] as Locale[]).map((code) => {
+        const active = currentLang === code
+        return (
+          <button
+            key={code}
+            type="button"
+            onClick={() => switchLanguage(code)}
+            aria-pressed={active}
+            className={`px-2.5 min-h-8 rounded-[8px] text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+              active
+                ? 'bg-[var(--accent)] text-[var(--fg-on-accent)]'
+                : 'text-[var(--fg-muted)] hover:text-[var(--fg-primary)]'
+            }`}
+          >
+            {code}
+          </button>
+        )
+      })}
     </div>
   )
 }
