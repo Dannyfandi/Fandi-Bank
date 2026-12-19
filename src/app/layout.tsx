@@ -11,6 +11,7 @@ import {
 import './globals.css'
 import { getCurrentProfile, getLocale, resolveTheme } from '@/lib/auth-server'
 import { OfflineBanner } from '@/components/ui/OfflineBanner'
+import { AuthRecoveryListener } from '@/components/AuthRecoveryListener'
 
 const bricolage = Bricolage_Grotesque({
   subsets: ['latin'],
@@ -108,6 +109,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col bg-[var(--bg-canvas)] text-[var(--fg-primary)] relative overflow-x-hidden" suppressHydrationWarning>
+        <AuthRecoveryListener />
         {/* Lightweight, GPU-safe theme backdrop (zero animated heavy blur blobs) */}
         <div className="fixed inset-0 z-[-1] pointer-events-none overflow-hidden bg-[var(--bg-canvas)]" aria-hidden="true">
           {theme === 'star_wars' && (

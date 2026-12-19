@@ -1,6 +1,6 @@
 'use client'
 
-import { login, signup } from './actions'
+import { login, signup, requestPasswordReset } from './actions'
 import { useState, useEffect, Suspense, useSyncExternalStore } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { ShieldAlert, Mail, Lock, CheckCircle2, User, Loader2 } from 'lucide-react'
@@ -15,19 +15,26 @@ function getClientLocale(): Locale {
   return match && match[2] === 'en' ? 'en' : 'es'
 }
 
+type AuthMode = 'login' | 'signup' | 'forgot'
+
 function AuthForm({
   lang,
   error,
   message,
   created,
+  initialMode,
 }: {
   lang: Locale
   error: string | null
   message: string | null
   created: string | null
+  initialMode: AuthMode
 }) {
-  const [isLogin, setIsLogin] = useState(true)
+  const [mode, setMode] = useState<AuthMode>(initialMode)
+  const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
+  const [localError, setLocalError] = useState<string | null>(null)
+  const [localSuccess, setLocalSuccess] = useState<string | null>(null)
 
   const t = getDictionary(lang)
 
@@ -40,12 +47,44 @@ function AuthForm({
     }
   }, [error, message])
 
+  const switchMode = (nextMode: AuthMode) => {
+    setMode(nextMode)
+    setLocalError(null)
+    setLocalSuccess(null)
+    if (error || message) {
+      window.history.replaceState(null, '', '/auth')
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    setLocalError(null)
+    setLocalSuccess(null)
     setLoading(true)
+
+    if (mode === 'forgot') {
+      try {
+        const res = await requestPasswordReset(email)
+        if (res.ok) {
+          setLocalSuccess(t.auth.resetEmailSent)
+        } else if (res.errorCode === 'INVALID_EMAIL') {
+          setLocalError(t.auth.invalidEmail)
+        } else if (res.errorCode === 'RATE_LIMITED') {
+          setLocalError(t.auth.rateLimited)
+        } else {
+          setLocalError(res.errorMessage || t.auth.invalidEmail)
+        }
+      } catch {
+        setLocalError(t.auth.rateLimited)
+      } finally {
+        setLoading(false)
+      }
+      return
+    }
+
     const formData = new FormData(e.currentTarget)
     try {
-      if (isLogin) await login(formData)
+      if (mode === 'login') await login(formData)
       else await signup(formData)
     } catch {
       // Server action redirect
@@ -53,7 +92,35 @@ function AuthForm({
     setTimeout(() => setLoading(false), 4000)
   }
 
-  const displayMessage = created === '1' ? t.auth.created : message
+  const displayError = mode === 'forgot' ? localError : localError || error
+  const displayMessage =
+    mode === 'forgot'
+      ? localSuccess
+      : localSuccess || (created === '1' ? t.auth.created : message)
+
+  const heading =
+    mode === 'forgot'
+      ? t.auth.forgotTitle
+      : mode === 'login'
+        ? t.auth.welcome
+        : t.auth.join
+
+  const subtitle =
+    mode === 'forgot'
+      ? t.auth.forgotDesc
+      : mode === 'login'
+        ? t.auth.descLogin
+        : t.auth.descJoin
+
+  const submitLabel = loading
+    ? mode === 'forgot'
+      ? t.auth.sendingResetLink
+      : t.auth.processing
+    : mode === 'forgot'
+      ? t.auth.sendResetLink
+      : mode === 'login'
+        ? t.auth.signIn
+        : t.auth.signUp
 
   return (
     <div className="min-h-screen flex flex-col justify-between px-4 py-6 safe-area-top safe-area-bottom">
@@ -69,22 +136,20 @@ function AuthForm({
           </div>
           <div className="space-y-1">
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[var(--fg-primary)]">
-              {isLogin ? t.auth.welcome : t.auth.join}
+              {heading}
             </h1>
-            <p className="text-sm text-[var(--fg-muted)]">
-              {isLogin ? t.auth.descLogin : t.auth.descJoin}
-            </p>
+            <p className="text-sm text-[var(--fg-muted)]">{subtitle}</p>
           </div>
         </div>
 
         {/* Inline Alerts */}
-        {error && (
+        {displayError && (
           <div
             role="alert"
             className="p-3.5 rounded-[12px] bg-[var(--status-danger-bg)] border border-[var(--status-danger)] flex items-center gap-2.5 text-sm font-semibold text-[var(--status-danger)]"
           >
             <ShieldAlert className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
+            <span>{displayError}</span>
           </div>
         )}
 
@@ -101,7 +166,7 @@ function AuthForm({
         {/* Auth Card */}
         <div className="surface-elevated p-6 sm:p-7 space-y-5">
           <form onSubmit={handleSubmit} className="space-y-4">
-            {!isLogin && (
+            {mode === 'signup' && (
               <div className="space-y-1.5">
                 <label
                   htmlFor="auth-username"
@@ -115,7 +180,7 @@ function AuthForm({
                     id="auth-username"
                     name="username"
                     type="text"
-                    required={!isLogin}
+                    required
                     autoComplete="username"
                     placeholder={t.auth.usernamePlaceholder}
                     className="input-field pl-10 pr-3.5 py-3 text-sm"
@@ -138,6 +203,8 @@ function AuthForm({
                   name="email"
                   type="email"
                   required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   autoComplete="email"
                   placeholder={t.auth.emailPlaceholder}
                   className="input-field pl-10 pr-3.5 py-3 text-sm"
@@ -145,26 +212,39 @@ function AuthForm({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="auth-password"
-                className="text-xs font-semibold text-[var(--fg-secondary)] block"
-              >
-                {t.auth.password}
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[var(--fg-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  id="auth-password"
-                  name="password"
-                  type="password"
-                  required
-                  autoComplete={isLogin ? 'current-password' : 'new-password'}
-                  placeholder="••••••••"
-                  className="input-field pl-10 pr-3.5 py-3 text-sm"
-                />
+            {mode !== 'forgot' && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="auth-password"
+                    className="text-xs font-semibold text-[var(--fg-secondary)] block"
+                  >
+                    {t.auth.password}
+                  </label>
+                  {mode === 'login' && (
+                    <button
+                      type="button"
+                      onClick={() => switchMode('forgot')}
+                      className="text-xs font-semibold text-[var(--accent-bright)] hover:underline py-1 -my-1 cursor-pointer"
+                    >
+                      {t.auth.forgotPassword}
+                    </button>
+                  )}
+                </div>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-[var(--fg-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="auth-password"
+                    name="password"
+                    type="password"
+                    required
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    placeholder="••••••••"
+                    className="input-field pl-10 pr-3.5 py-3 text-sm"
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             <button
               type="submit"
@@ -172,18 +252,28 @@ function AuthForm({
               className="w-full min-h-12 px-4 btn-primary text-sm flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-              <span>{loading ? t.auth.processing : isLogin ? t.auth.signIn : t.auth.signUp}</span>
+              <span>{submitLabel}</span>
             </button>
           </form>
 
           <div className="pt-2 border-t border-[var(--border-default)] text-center">
-            <button
-              type="button"
-              onClick={() => setIsLogin((prev) => !prev)}
-              className="min-h-10 px-3 text-xs font-semibold text-[var(--accent-bright)] hover:underline cursor-pointer"
-            >
-              {isLogin ? t.auth.switchToUp : t.auth.switchToIn}
-            </button>
+            {mode === 'forgot' ? (
+              <button
+                type="button"
+                onClick={() => switchMode('login')}
+                className="min-h-10 px-3 text-xs font-semibold text-[var(--accent-bright)] hover:underline cursor-pointer"
+              >
+                {t.auth.backToLogin}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => switchMode(mode === 'login' ? 'signup' : 'login')}
+                className="min-h-10 px-3 text-xs font-semibold text-[var(--accent-bright)] hover:underline cursor-pointer"
+              >
+                {mode === 'login' ? t.auth.switchToUp : t.auth.switchToIn}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -201,14 +291,16 @@ function AuthContent() {
   const error = searchParams.get('error')
   const message = searchParams.get('message')
   const created = searchParams.get('created')
+  const initialMode: AuthMode = searchParams.get('mode') === 'forgot' ? 'forgot' : 'login'
 
   return (
     <AuthForm
-      key={created ?? 'default'}
+      key={`${created ?? 'default'}-${initialMode}`}
       lang={lang}
       error={error}
       message={message}
       created={created}
+      initialMode={initialMode}
     />
   )
 }
